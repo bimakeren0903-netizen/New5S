@@ -1,0 +1,1281 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Absensi & 5S - SMA Bentara Wacana By Bima</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- SheetJS (XLSX) untuk ekspor Excel -->
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Inter', 'sans-serif'] },
+                    colors: {
+                        navy: {
+                            950: '#090d16',
+                            900: '#0f1623',
+                            850: '#151e2e',
+                            800: '#1c2638',
+                            700: '#2a374e'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        .tap-btn { transition: transform 0.08s ease, background-color 0.15s ease, border-color 0.15s ease; }
+        .tap-btn:active { transform: scale(0.93); }
+        input[type="time"]::-webkit-calendar-picker-indicator { opacity: 0.55; cursor: pointer; }
+        html.dark input[type="time"]::-webkit-calendar-picker-indicator { filter: invert(1); opacity: 0.45; }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 dark:bg-navy-950 dark:text-slate-100 min-h-screen flex flex-col pb-20 sm:pb-8">
+
+    <!-- Toast Notification -->
+    <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-xs w-full pointer-events-none"></div>
+
+    <!-- Header Kompak & Sticky -->
+    <header class="sticky top-0 z-30 bg-white/95 dark:bg-navy-900/95 backdrop-blur border-b border-slate-200 dark:border-slate-800/80">
+        <div class="max-w-5xl mx-auto px-3 sm:px-6 py-2.5">
+            <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center font-bold shadow-sm shadow-blue-600/30 shrink-0">
+                        <i data-lucide="check-square" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-sm sm:text-base font-bold text-slate-900 dark:text-white leading-tight">
+                            Absensi5S BenWa 
+                        </h1>
+                        <h1 class="text-xs sm:text-base font-bold text-slate-900 dark:text-white leading-tight">
+                            By @gregoriusssbima
+                        </h1>
+                        <div class="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+                            <span id="sync-dot" class="w-2 h-2 rounded-full bg-amber-500"></span>
+                            <span id="sync-status-text">Menghubungkan...</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-1.5 sm:gap-2">
+                    <input type="date" id="input-date" onchange="handleDateChange()" class="rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-100/80 dark:bg-navy-850 px-2.5 py-1.5 text-xs sm:text-sm font-semibold text-slate-800 dark:text-slate-100 outline-none focus:ring-2 focus:ring-blue-500">
+                    <button onclick="toggleDarkMode()" title="Ganti Tema Terang/Gelap" class="p-2 rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-100/80 dark:bg-navy-850 text-slate-600 dark:text-slate-300 hover:border-blue-500/50">
+                        <i data-lucide="moon" class="w-4 h-4 block dark:hidden"></i>
+                        <i data-lucide="sun" class="w-4 h-4 hidden dark:block text-amber-400"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 3 Tab Navigasi -->
+            <div class="grid grid-cols-3 gap-1 mt-2.5 bg-slate-100 dark:bg-navy-950/90 p-1 rounded-xl border border-transparent dark:border-slate-800/80">
+                <button onclick="switchTab('absensi')" id="tab-absensi" class="py-1.5 px-2 rounded-lg text-xs sm:text-sm font-bold bg-white dark:bg-navy-800 text-blue-600 dark:text-blue-400 shadow-sm transition-all">
+                    Absensi Harian
+                </button>
+                <button onclick="switchTab('rekap')" id="tab-rekap" class="py-1.5 px-2 rounded-lg text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-all">
+                    Rekap & Ekspor
+                </button>
+                <button onclick="switchTab('pengaturan')" id="tab-pengaturan" class="py-1.5 px-2 rounded-lg text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-all">
+                    Drive & Siswa
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Container -->
+    <main class="flex-1 max-w-5xl w-full mx-auto px-3 sm:px-6 pt-4 space-y-4">
+        <!-- ==================== TAB 1: ABSENSI HARIAN ==================== -->
+        <section id="view-absensi" class="space-y-3.5">
+            <div class="grid grid-cols-4 gap-2 bg-white dark:bg-navy-900 p-2.5 rounded-2xl border border-slate-200 dark:border-slate-800/80 shadow-sm text-center">
+                <div class="p-1.5 rounded-xl bg-emerald-500/10">
+                    <span class="block text-[10px] font-bold uppercase text-emerald-600 dark:text-emerald-400">Hadir</span>
+                    <span id="stat-hadir" class="text-lg sm:text-xl font-extrabold text-emerald-600 dark:text-emerald-400">0</span>
+                </div>
+                <div class="p-1.5 rounded-xl bg-amber-500/10">
+                    <span class="block text-[10px] font-bold uppercase text-amber-600 dark:text-amber-400">Terlambat</span>
+                    <span id="stat-terlambat" class="text-lg sm:text-xl font-extrabold text-amber-600 dark:text-amber-400">0</span>
+                </div>
+                <div class="p-1.5 rounded-xl bg-rose-500/10">
+                    <span class="block text-[10px] font-bold uppercase text-rose-600 dark:text-rose-400">S / I / A</span>
+                    <span id="stat-absen" class="text-lg sm:text-xl font-extrabold text-rose-600 dark:text-rose-400">0</span>
+                </div>
+                <div class="p-1.5 rounded-xl bg-blue-500/10">
+                    <span class="block text-[10px] font-bold uppercase text-blue-600 dark:text-blue-400">5S (✓)</span>
+                    <span id="stat-5s" class="text-lg sm:text-xl font-extrabold text-blue-600 dark:text-blue-400">0%</span>
+                </div>
+            </div>
+
+            <div class="flex gap-1.5 overflow-x-auto no-scrollbar pb-1" id="class-pills"></div>
+
+            <div class="flex flex-col sm:flex-row gap-2">
+                <div class="relative flex-1">
+                    <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-2.5"></i>
+                    <input type="text" id="search-student" oninput="renderStudentList()" placeholder="Cari nama siswa..." class="w-full rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-navy-900 pl-9 pr-3 py-2 text-sm text-slate-800 dark:text-slate-100 placeholder-slate-400 outline-none focus:ring-2 focus:ring-blue-500">
+                </div>
+                <div class="flex flex-wrap gap-2">
+                    <div class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-navy-900 text-xs">
+                        <span class="text-slate-400 font-semibold">Batas Masuk:</span>
+                        <input type="time" id="late-threshold" value="06:50" onchange="recalculateStatusesByTime()" class="bg-transparent font-bold text-slate-700 dark:text-slate-200 outline-none w-16">
+                    </div>
+                    <button onclick="markVisibleAllPresentNow()" class="tap-btn flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold shadow-sm shadow-blue-600/20">
+                        <i data-lucide="clock" class="w-3.5 h-3.5"></i>
+                        <span>Hadir + ✓ Semua</span>
+                    </button>
+                    <button onclick="saveToGoogleDrive()" id="btn-gdrive-top" class="tap-btn flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-sm shadow-emerald-600/20">
+                        <i data-lucide="cloud-upload" class="w-3.5 h-3.5"></i>
+                        <span>Simpan Drive</span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="bg-white dark:bg-navy-900 rounded-2xl border border-slate-200 dark:border-slate-800/90 shadow-sm overflow-hidden">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="border-b border-slate-200 dark:border-slate-800/90 bg-slate-50/80 dark:bg-navy-950/60 text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                                <th class="py-3.5 pl-4 pr-2 w-12 text-center">NO</th>
+                                <th class="py-3.5 px-3 min-w-[140px]">NAMA SISWA</th>
+                                <th class="py-3.5 px-3 min-w-[185px]">JAM MASUK</th>
+                                <th class="py-3.5 pl-3 pr-4 min-w-[235px]">STATUS 5S &amp; KETERANGAN</th>
+                            </tr>
+                        </thead>
+                        <tbody id="students-tbody" class="divide-y divide-slate-100 dark:divide-slate-800/70"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="pt-1 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+                <div class="flex flex-wrap items-center gap-3">
+                    <span><strong class="text-emerald-500">✓</strong> = 5S Terpenuhi</span>
+                    <span><strong class="text-rose-500">✕</strong> = 5S Tidak Terpenuhi</span>
+                    <span>Ketik <strong>S / I / A</strong> di Ket atau klik status untuk izin/sakit/alpha.</span>
+                </div>
+                <div class="flex gap-2 w-full sm:w-auto justify-end">
+                    <button onclick="exportFormattedExcel()" class="tap-btn flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 dark:bg-navy-800 dark:hover:bg-navy-700 text-white text-xs sm:text-sm font-bold border border-slate-700/60">
+                        <i data-lucide="file-spreadsheet" class="w-4 h-4 text-emerald-400"></i>
+                        <span>Unduh Excel (.xlsx)</span>
+                    </button>
+                    <button onclick="saveToGoogleDrive()" class="tap-btn flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-bold shadow-sm">
+                        <i data-lucide="cloud-upload" class="w-4 h-4"></i>
+                        <span>Simpan ke Google Drive</span>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== TAB 2: REKAP & EKSPOR ==================== -->
+        <section id="view-rekap" class="hidden space-y-4">
+            <div class="bg-white dark:bg-navy-900 rounded-2xl p-4 sm:p-5 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                        <h2 class="text-base font-bold text-slate-900 dark:text-white">Ekspor Laporan &amp; Riwayat Cloud</h2>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">Unduh laporan lengkap dengan jam masuk, status 5S (✓ / ✕), dan keterangan.</p>
+                    </div>
+                    <div class="w-full sm:w-64">
+                        <input type="text" id="input-officer" oninput="debounceSaveOfficer()" placeholder="Nama Petugas Piket..." class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-navy-850 px-3 py-2 text-xs sm:text-sm font-medium outline-none focus:ring-2 focus:ring-blue-500">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                    <button onclick="saveToGoogleDrive()" class="tap-btn flex items-center justify-center gap-2 p-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-bold shadow-sm">
+                        <i data-lucide="cloud-upload" class="w-4 h-4"></i>
+                        <span>Simpan ke Google Drive</span>
+                    </button>
+                    <button onclick="exportFormattedExcel()" class="tap-btn flex items-center justify-center gap-2 p-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs sm:text-sm font-bold shadow-sm">
+                        <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+                        <span>Unduh Excel (.xlsx)</span>
+                    </button>
+                    <button onclick="exportCSV()" class="tap-btn flex items-center justify-center gap-2 p-3 rounded-xl border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-navy-800 text-xs sm:text-sm font-bold">
+                        <i data-lucide="download" class="w-4 h-4 text-slate-400"></i>
+                        <span>Unduh CSV</span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="bg-white dark:bg-navy-900 rounded-2xl p-4 sm:p-5 border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
+                <div class="flex items-center justify-between">
+                    <h3 class="text-sm font-bold text-slate-900 dark:text-white">Riwayat Tersimpan di Cloud</h3>
+                    <button onclick="loadHistoryList()" class="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline flex items-center gap-1">
+                        <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Muat Ulang
+                    </button>
+                </div>
+                <div id="history-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+            </div>
+        </section>
+
+        <!-- ==================== TAB 3: PENGATURAN GOOGLE DRIVE & SISWA ==================== -->
+        <section id="view-pengaturan" class="hidden space-y-4">
+            <div class="bg-white dark:bg-navy-900 rounded-2xl p-4 sm:p-5 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+                <div class="flex items-start justify-between gap-3">
+                    <div>
+                        <h2 class="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                            <i data-lucide="hard-drive" class="w-4 h-4 text-emerald-500"></i>
+                            <span>Integrasi Google Drive</span>
+                        </h2>
+                        <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Tempel URL Google Apps Script agar file CSV otomatis tersimpan di folder Google Drive sekolah.</p>
+                    </div>
+                    <button onclick="toggleDriveGuideModal(true)" class="shrink-0 px-3 py-1.5 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 text-xs font-bold hover:bg-blue-500/20">
+                        Panduan 3 Langkah
+                    </button>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-[11px] font-bold uppercase text-slate-500 dark:text-slate-400 mb-1">Web App URL (Apps Script)</label>
+                        <input type="url" id="input-gas-url" placeholder="https://script.google.com/macros/s/.../exec" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-navy-850 px-3 py-2 text-xs font-mono outline-none focus:ring-2 focus:ring-emerald-500">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold uppercase text-slate-500 dark:text-slate-400 mb-1">Nama Folder di Google Drive</label>
+                        <input type="text" id="input-gdrive-folder" value="Absensi_5S_SMA_Bentara_Wacana" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-navy-850 px-3 py-2 text-xs font-medium outline-none focus:ring-2 focus:ring-emerald-500">
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap gap-2">
+                    <button onclick="saveGoogleDriveConfig()" class="tap-btn px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold">
+                        Simpan Pengaturan Cloud
+                    </button>
+                    <button onclick="copyGasCode()" class="tap-btn px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-navy-800 text-xs font-bold flex items-center gap-1.5">
+                        <i data-lucide="copy" class="w-3.5 h-3.5"></i> Salin Kode Apps Script
+                    </button>
+                </div>
+            </div>
+
+            <div class="bg-white dark:bg-navy-900 rounded-2xl p-4 sm:p-5 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <h2 class="text-base font-bold text-slate-900 dark:text-white">Daftar Siswa (<span id="total-master-count">69</span> Siswa Aktif)</h2>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">Perubahan otomatis tersinkron ke semua perangkat.</p>
+                    </div>
+                    <button onclick="resetDefaultStudents()" class="px-3 py-1.5 rounded-xl border border-rose-500/30 text-rose-500 text-xs font-bold hover:bg-rose-500/10">
+                        Reset Data Awal
+                    </button>
+                </div>
+
+                <form onsubmit="handleAddStudent(event)" class="flex flex-col sm:flex-row gap-2">
+                    <input type="text" id="new-student-name" required placeholder="Nama siswa baru..." class="flex-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-navy-850 px-3 py-2 text-xs sm:text-sm outline-none focus:ring-2 focus:ring-blue-500">
+                    <select id="new-student-class" class="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-navy-850 px-3 py-2 text-xs sm:text-sm outline-none focus:ring-2 focus:ring-blue-500">
+                        <option value="Kelas X">Kelas X</option>
+                        <option value="Kelas XI Humaniora">Kelas XI Humaniora</option>
+                        <option value="Kelas XI Teknik">Kelas XI Teknik</option>
+                        <option value="Kelas XII F1 Teknik">Kelas XII F1 Teknik</option>
+                        <option value="Kelas XII F2 Humaniora">Kelas XII F2 Humaniora</option>
+                    </select>
+                    <button type="submit" class="tap-btn px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs sm:text-sm font-bold">
+                        + Tambah
+                    </button>
+                </form>
+
+                <div id="master-student-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Modal Panduan 3 Langkah Google Drive -->
+    <div id="drive-guide-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+        <div class="bg-white dark:bg-navy-900 rounded-2xl max-w-lg w-full p-5 border border-slate-200 dark:border-slate-800 shadow-2xl space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 class="text-base font-bold text-slate-900 dark:text-white">Panduan 3 Langkah Hubungkan Google Drive</h3>
+                <button onclick="toggleDriveGuideModal(false)" class="p-1 text-slate-400 hover:text-white">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <ol class="text-xs text-slate-600 dark:text-slate-300 space-y-2 list-decimal list-inside leading-relaxed">
+                <li>Buka <strong>script.google.com</strong>, klik <strong>New Project</strong>, hapus isi lama, lalu tempel kode skrip di bawah ini.</li>
+                <li>Klik <strong>Deploy &rarr; New deployment</strong> &rarr; pilih jenis <strong>Web app</strong> &rarr; ubah <em>Who has access</em> menjadi <strong>Anyone</strong> &rarr; klik <strong>Deploy</strong>.</li>
+                <li>Salin <strong>Web App URL</strong> yang muncul, tempel di kolom pengaturan website ini, lalu klik <strong>Simpan Pengaturan Cloud</strong>.</li>
+            </ol>
+            <div class="relative">
+                <pre id="gas-script-code" class="p-3 rounded-xl bg-navy-950 text-emerald-400 text-[11px] font-mono overflow-x-auto max-h-48 border border-slate-800">function doPost(e) {
+  var p = JSON.parse(e.postData.contents);
+  var folderName = p.folderName || "Absensi_5S_SMA_Bentara_Wacana";
+  var folders = DriveApp.getFoldersByName(folderName);
+  var folder = folders.hasNext() ? folders.next() : DriveApp.createFolder(folderName);
+  var fileName = "Absensi5SBenWa" + p.date + ".csv";
+  var old = folder.getFilesByName(fileName);
+  while (old.hasNext()) { old.next().setTrashed(true); }
+  var file = folder.createFile(fileName, p.csvContent, MimeType.CSV);
+  return ContentService.createTextOutput(JSON.stringify({status:"ok", url:file.getUrl()})).setMimeType(ContentService.MimeType.JSON);
+}</pre>
+            </div>
+            <div class="flex justify-end gap-2">
+                <button onclick="copyGasCode()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5">
+                    <i data-lucide="copy" class="w-3.5 h-3.5"></i> Salin Kode Skrip
+                </button>
+                <button onclick="toggleDriveGuideModal(false)" class="px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-bold">
+                    Tutup
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Custom Confirmation Modal -->
+    <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+        <div class="bg-white dark:bg-navy-900 rounded-2xl max-w-sm w-full p-5 border border-slate-200 dark:border-slate-800 shadow-2xl space-y-3">
+            <h3 id="confirm-title" class="text-base font-bold text-slate-900 dark:text-white">Konfirmasi</h3>
+            <p id="confirm-message" class="text-xs sm:text-sm text-slate-600 dark:text-slate-400">Lanjutkan tindakan ini?</p>
+            <div class="flex justify-end gap-2 pt-2">
+                <button onclick="closeConfirmModal()" class="px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-bold">Batal</button>
+                <button id="confirm-btn-yes" class="px-3.5 py-2 rounded-xl bg-blue-600 text-white text-xs font-bold">Ya, Lanjutkan</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Firebase & App Logic -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, onSnapshot, collection, getDocs, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // ==================== MASTER DATA SISWA SMA BENTARA WACANA ====================
+        const DEFAULT_ROSTER = {
+            "Kelas X": [
+                "Elysia", "Helena", "Felisha", "Modesta", "Geshel", "Calvin", "Kanaka", "Nella", "Kamila", "Alif",
+                "Steven", "Silverio", "Elisa", "Brilian", "Safa", "Marsel", "Pandu", "Adit", "Vino"
+            ],
+            "Kelas XI Humaniora": [
+                "Cheyza", "Tia", "Ignatia", "Caca", "Jojo", "Jovan", "Lanna", "Michelle", "Noel", "Sayvina",
+                "Kevin", "Rara", "Fachri", "Alve", "Aga"
+            ],
+            "Kelas XI Teknik": [
+                "Brenda", "Naya", "Jessyca", "Lina", "Alifah", "Kianya", "Gladys", "Budi", "Dane"
+            ],
+            "Kelas XII F1 Teknik": [
+                "Alinna", "Angel", "Anselmus", "Christo", "Gersom", "Bima", "Kevin", "Milkha", "Nicho", "Kasih", "Fani"
+            ],
+            "Kelas XII F2 Humaniora": [
+                "Luther", "Agnes", "Albert", "Ade", "Christian", "Cicil", "Cika", "Mario", "Elfrand", "Farrel",
+                "Biel", "Rendy", "Rani", "Yemima", "Abel"
+            ]
+        };
+
+        const CLASS_ORDER = [
+            "Kelas X",
+            "Kelas XI Humaniora",
+            "Kelas XI Teknik",
+            "Kelas XII F1 Teknik",
+            "Kelas XII F2 Humaniora"
+        ];
+
+        // ==================== KONFIGURASI CLOUD & STATE ====================
+        const appId = 'sma-bentara-wacana-absensi';
+        const firebaseConfig = {
+            apiKey: "AIzaSyBBqEHij4YzDQvUo05snab-AA6HTz_hQOg",
+            authDomain: "fir-bw-8c1d1.firebaseapp.com",
+            projectId: "fir-bw-8c1d1",
+            storageBucket: "fir-bw-8c1d1.firebasestorage.app",
+            messagingSenderId: "717450501294",
+            appId: "1:717450501294:web:708a1699958b84bd73213f",
+            measurementId: "G-YF2QTF9955"
+        };
+
+        let db = null;
+        let auth = null;
+        let currentUser = null;
+        let currentSessionId = null;
+
+        let studentsList = [];
+        let selectedClass = "ALL";
+        let currentDate = new Date().toISOString().split('T')[0];
+        let attendanceRecords = {};
+        let officerName = "";
+        let gdriveConfig = { gasUrl: "", folderName: "Absensi_5S_SMA_Bentara_Wacana" };
+
+        let unsubscribeAttendance = null;
+        let saveTimeout = null;
+
+        // ==================== SISTEM PELACAK PENGUNJUNG & PERANGKAT ====================
+        function detectDeviceDetails() {
+            const ua = navigator.userAgent;
+            let deviceType = /tablet|ipad|playbook|silk/i.test(ua) ? "Tablet" :
+                             (/Mobile|Android|iP(hone|od)|IEMobile|BlackBerry/i.test(ua) ? "Mobile" : "Desktop / Laptop");
+            
+            let os = "Lainnya";
+            if (/Windows NT 10.0/i.test(ua)) os = "Windows 10/11";
+            else if (/Windows/i.test(ua)) os = "Windows";
+            else if (/Android/i.test(ua)) {
+                const match = ua.match(/Android\s([0-9.]+)/);
+                os = match ? `Android ${match[1]}` : "Android";
+            }
+            else if (/iPhone|iPad|iPod/i.test(ua)) os = "iOS / iPadOS";
+            else if (/Mac OS X/i.test(ua)) os = "macOS";
+            else if (/Linux/i.test(ua)) os = "Linux";
+
+            let browser = "Lainnya";
+            if (/Edg\//i.test(ua)) browser = "Microsoft Edge";
+            else if (/OPR\//i.test(ua) || /Opera/i.test(ua)) browser = "Opera";
+            else if (/Chrome\//i.test(ua)) browser = "Google Chrome";
+            else if (/Safari\//i.test(ua) && !/Chrome/i.test(ua)) browser = "Safari";
+            else if (/Firefox\//i.test(ua)) browser = "Mozilla Firefox";
+
+            // Deteksi model perangkat (khususnya Android)
+            let deviceModel = deviceType;
+            const androidModelMatch = ua.match(/Android[^;]+;\s*([^;)]+)\s*(?:Build|\))/i);
+            if (androidModelMatch && androidModelMatch[1]) {
+                deviceModel = androidModelMatch[1].trim();
+            } else if (/iPhone/i.test(ua)) {
+                deviceModel = "Apple iPhone";
+            } else if (/iPad/i.test(ua)) {
+                deviceModel = "Apple iPad";
+            } else if (/Macintosh/i.test(ua)) {
+                deviceModel = "Apple Mac";
+            } else if (/Windows/i.test(ua)) {
+                deviceModel = "PC Windows";
+            }
+
+            return {
+                deviceType,
+                deviceModel,
+                os,
+                browser,
+                screenResolution: `${window.screen.width}x${window.screen.height}`,
+                language: navigator.language || "id-ID",
+                timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Jakarta",
+                userAgent: ua
+            };
+        }
+
+        async function startVisitorTracking() {
+            if (!db || !currentUser) return;
+            
+            const sessionKey = 'benwa_visitor_session_id';
+            let sid = sessionStorage.getItem(sessionKey);
+            if (!sid) {
+                sid = `sess_${Date.now()}_${Math.random().toString(36).substring(2, 8)}`;
+                sessionStorage.setItem(sessionKey, sid);
+            }
+            currentSessionId = sid;
+
+            const deviceInfo = detectDeviceDetails();
+            let geoInfo = {
+                ip: "Tidak terdeteksi",
+                city: "Unknown",
+                region: "Unknown",
+                country: "Indonesia",
+                isp: "Unknown",
+                lat: null,
+                lon: null,
+                locationSource: "IP Geolocation"
+            };
+
+            // Ambil data lokasi & IP dari API publik HTTPS
+            try {
+                const res = await fetch('https://ipwho.is/');
+                const data = await res.json();
+                if (data && data.success) {
+                    geoInfo = {
+                        ip: data.ip || "Unknown",
+                        city: data.city || "Unknown",
+                        region: data.region || "Unknown",
+                        country: data.country || "Indonesia",
+                        isp: data.connection?.isp || data.connection?.org || "Unknown",
+                        lat: data.latitude || null,
+                        lon: data.longitude || null,
+                        locationSource: "IP Geolocation"
+                    };
+                }
+            } catch (e) {
+                console.warn("Geo IP lookup dilewati:", e);
+            }
+
+            const logDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'visitor_tracking', currentSessionId);
+            const savedOperator = localStorage.getItem('benwa_operator_name') || officerName || "Pengunjung Anonim";
+
+            await setDoc(logDocRef, {
+                sessionId: currentSessionId,
+                uid: currentUser.uid,
+                operatorName: savedOperator,
+                statusOnline: true,
+                firstSeen: new Date().toISOString(),
+                lastActive: new Date().toISOString(),
+                lastActiveMs: Date.now(),
+                activeTab: "Absensi Harian",
+                pageUrl: window.location.href,
+                ...deviceInfo,
+                ...geoInfo
+            }, { merge: true });
+
+            // Heartbeat setiap 25 detik untuk status "Sedang Online" di Dashboard Monitor
+            setInterval(() => {
+                if (!db || !currentSessionId) return;
+                setDoc(logDocRef, {
+                    statusOnline: true,
+                    lastActive: new Date().toISOString(),
+                    lastActiveMs: Date.now()
+                }, { merge: true }).catch(() => {});
+            }, 25000);
+
+            // Tandai offline saat tab ditutup
+            window.addEventListener('beforeunload', () => {
+                setDoc(logDocRef, {
+                    statusOnline: false,
+                    lastActive: new Date().toISOString(),
+                    lastActiveMs: Date.now()
+                }, { merge: true }).catch(() => {});
+            });
+        }
+
+        async function updateVisitorActivity(extraData = {}) {
+            if (!db || !currentSessionId) return;
+            const logDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'visitor_tracking', currentSessionId);
+            await setDoc(logDocRef, {
+                lastActive: new Date().toISOString(),
+                lastActiveMs: Date.now(),
+                ...extraData
+            }, { merge: true }).catch(() => {});
+        }
+
+        // ==================== INIT ====================
+        function buildInitialStudents() {
+            const list = [];
+            CLASS_ORDER.forEach(cls => {
+                (DEFAULT_ROSTER[cls] || []).forEach((name, idx) => {
+                    list.push({
+                        id: `${cls.replace(/\s+/g, '_')}_${idx}_${name.toLowerCase()}`,
+                        name,
+                        className: cls
+                    });
+                });
+            });
+            return list;
+        }
+
+        async function initApp() {
+            document.getElementById('input-date').value = currentDate;
+            studentsList = buildInitialStudents();
+            ensureAttendanceStructure();
+            renderClassPills();
+            renderStudentList();
+            renderMasterStudentList();
+
+            try {
+                const app = initializeApp(firebaseConfig);
+                auth = getAuth(app);
+                db = getFirestore(app);
+
+                await signInAnonymously(auth);
+                currentUser = auth.currentUser;
+
+                updateSyncUI('connected', 'Cloud Aktif');
+                setupRealtimeListeners();
+                startVisitorTracking(); // Mulai mencatat pengunjung & perangkat
+            } catch (err) {
+                console.error("Firebase init error:", err);
+                updateSyncUI('offline', 'Gagal Cloud');
+            }
+
+            lucide.createIcons();
+        }
+
+        function updateSyncUI(state, text) {
+            const dot = document.getElementById('sync-dot');
+            const label = document.getElementById('sync-status-text');
+            label.textContent = text;
+            dot.className = "w-2 h-2 rounded-full " + (
+                state === 'connected' ? "bg-emerald-500" :
+                state === 'syncing' ? "bg-blue-500 animate-ping" : "bg-amber-500"
+            );
+        }
+
+        // ==================== FIRESTORE SYNC ====================
+        function setupRealtimeListeners() {
+            if (!db || !currentUser) return;
+
+            const studentsDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'students_master');
+            onSnapshot(studentsDocRef, (snap) => {
+                if (snap.exists() && Array.isArray(snap.data().list) && snap.data().list.length > 0) {
+                    studentsList = snap.data().list;
+                } else {
+                    setDoc(studentsDocRef, { list: studentsList, updatedAt: new Date().toISOString() }).catch(console.error);
+                }
+                ensureAttendanceStructure();
+                renderClassPills();
+                renderStudentList();
+                renderMasterStudentList();
+            }, (err) => console.error(err));
+
+            const configDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'gdrive_config');
+            onSnapshot(configDocRef, (snap) => {
+                if (snap.exists()) {
+                    gdriveConfig = { ...gdriveConfig, ...snap.data() };
+                    document.getElementById('input-gas-url').value = gdriveConfig.gasUrl || "";
+                    document.getElementById('input-gdrive-folder').value = gdriveConfig.folderName || "Absensi_5S_SMA_Bentara_Wacana";
+                }
+            }, (err) => console.error(err));
+
+            subscribeToDateAttendance(currentDate);
+        }
+
+        function subscribeToDateAttendance(dateStr) {
+            if (unsubscribeAttendance) unsubscribeAttendance();
+
+            if (!db || !currentUser) {
+                attendanceRecords = {};
+                ensureAttendanceStructure();
+                renderStudentList();
+                return;
+            }
+
+            updateSyncUI('syncing', 'Memuat...');
+            const attDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'attendance_daily', dateStr);
+
+            unsubscribeAttendance = onSnapshot(attDocRef, (snap) => {
+                if (snap.exists()) {
+                    const data = snap.data();
+                    attendanceRecords = data.records || {};
+                    officerName = data.officer || "";
+                    const officerInput = document.getElementById('input-officer');
+                    if (document.activeElement !== officerInput) officerInput.value = officerName;
+                } else {
+                    attendanceRecords = {};
+                }
+                ensureAttendanceStructure();
+                renderStudentList();
+                const timeNow = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+                updateSyncUI('connected', `Cloud • ${timeNow}`);
+            }, (err) => {
+                console.error(err);
+                updateSyncUI('offline', 'Gagal sinkron');
+            });
+        }
+
+        function ensureAttendanceStructure() {
+            studentsList.forEach(st => {
+                if (!attendanceRecords[st.id]) {
+                    attendanceRecords[st.id] = { timeIn: '', pass5S: null, note: '', status: '' };
+                }
+            });
+        }
+
+        async function persistAttendanceToCloud() {
+            updateStats();
+            if (!db || !currentUser) return;
+
+            updateSyncUI('syncing', 'Menyimpan...');
+            try {
+                const attDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'attendance_daily', currentDate);
+                await setDoc(attDocRef, {
+                    date: currentDate,
+                    officer: officerName,
+                    records: attendanceRecords,
+                    summary: calculateSummaryStats(),
+                    updatedAt: new Date().toISOString()
+                }, { merge: true });
+
+                // Perbarui juga identitas pengguna di log pelacak jika nama petugas diisi
+                if (officerName && officerName.trim()) {
+                    localStorage.setItem('benwa_operator_name', officerName.trim());
+                    updateVisitorActivity({ operatorName: officerName.trim(), lastAction: `Mengisi Absensi (${currentDate})` });
+                } else {
+                    updateVisitorActivity({ lastAction: `Mengisi Absensi (${currentDate})` });
+                }
+
+                const timeNow = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+                updateSyncUI('connected', `Cloud • ${timeNow}`);
+            } catch (err) {
+                console.error(err);
+                showToast("Gagal menyimpan ke Cloud.", "error");
+                updateSyncUI('offline', 'Gagal simpan');
+            }
+        }
+
+        // ==================== HELPER WAKTU & STATUS ====================
+        function getCurrentHHMM() {
+            const now = new Date();
+            return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+        }
+
+        function deriveStatusFromRecord(rec) {
+            const noteUpper = (rec.note || '').trim().toUpperCase();
+            if (!rec.timeIn) {
+                if (noteUpper === 'S' || noteUpper.startsWith('SAKIT')) return 'S';
+                if (noteUpper === 'I' || noteUpper.startsWith('IZIN')) return 'I';
+                if (noteUpper === 'A' || noteUpper.startsWith('ALPHA') || noteUpper.startsWith('ALPA')) return 'A';
+                if (rec.pass5S !== null) return 'H';
+                return '';
+            }
+            const threshold = document.getElementById('late-threshold')?.value || '07:15';
+            return rec.timeIn > threshold ? 'T' : 'H';
+        }
+
+        window.recalculateStatusesByTime = function() {
+            studentsList.forEach(st => {
+                const rec = attendanceRecords[st.id];
+                if (rec) rec.status = deriveStatusFromRecord(rec);
+            });
+            renderStudentList();
+            persistAttendanceToCloud();
+        };
+
+        // ==================== UI RENDER: CLASS PILLS & TABLE ====================
+        function renderClassPills() {
+            const container = document.getElementById('class-pills');
+            const options = [
+                { id: 'ALL', label: `Semua (${studentsList.length})` },
+                ...CLASS_ORDER.map(cls => ({ id: cls, label: cls.replace('Kelas ', '') }))
+            ];
+
+            container.innerHTML = options.map(opt => {
+                const isActive = selectedClass === opt.id;
+                return `
+                    <button onclick="selectClassFilter('${opt.id}')" class="tap-btn shrink-0 px-3.5 py-1.5 rounded-full text-xs font-bold border transition-all ${
+                        isActive
+                            ? 'bg-blue-600 border-blue-600 text-white shadow-sm'
+                            : 'bg-white dark:bg-navy-900 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:border-blue-500/60'
+                    }">
+                        ${opt.label}
+                    </button>
+                `;
+            }).join('');
+        }
+
+        window.selectClassFilter = function(clsId) {
+            selectedClass = clsId;
+            renderClassPills();
+            renderStudentList();
+        };
+
+        window.renderStudentList = function() {
+            const tbody = document.getElementById('students-tbody');
+            const searchQuery = document.getElementById('search-student').value.toLowerCase().trim();
+            tbody.innerHTML = '';
+
+            const classesToShow = selectedClass === 'ALL' ? CLASS_ORDER : [selectedClass];
+            let totalShown = 0;
+
+            classesToShow.forEach(clsName => {
+                const filtered = studentsList.filter(st =>
+                    st.className === clsName && st.name.toLowerCase().includes(searchQuery)
+                );
+
+                if (filtered.length === 0) return;
+                totalShown += filtered.length;
+
+                if (selectedClass === 'ALL') {
+                    const sepRow = document.createElement('tr');
+                    sepRow.className = "bg-slate-100/80 dark:bg-navy-950/80";
+                    sepRow.innerHTML = `
+                        <td colspan="4" class="py-2 px-4 text-[11px] font-extrabold uppercase tracking-wider text-blue-600 dark:text-blue-400">
+                            ${clsName} <span class="text-slate-400 font-semibold ml-1">(${filtered.length} Siswa)</span>
+                        </td>
+                    `;
+                    tbody.appendChild(sepRow);
+                }
+
+                filtered.forEach((st, idx) => {
+                    const rec = attendanceRecords[st.id] || { timeIn: '', pass5S: null, note: '', status: '' };
+                    const isCheckActive = rec.pass5S === true;
+                    const isCrossActive = rec.pass5S === false;
+                    const isLate = rec.status === 'T';
+
+                    const tr = document.createElement('tr');
+                    tr.className = "hover:bg-slate-50/80 dark:hover:bg-navy-850/50 transition-colors";
+
+                    tr.innerHTML = `
+                        <td class="py-3.5 pl-4 pr-2 text-center text-xs sm:text-sm font-bold text-slate-500 dark:text-slate-400">
+                            ${idx + 1}
+                        </td>
+                        <td class="py-3.5 px-3">
+                            <div class="flex items-center gap-2">
+                                <span class="text-sm font-bold text-slate-900 dark:text-white">${escapeHtml(st.name)}</span>
+                                ${isLate ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-500/15 text-amber-500">Terlambat</span>` : ''}
+                            </div>
+                        </td>
+                        <td class="py-3.5 px-3">
+                            <div class="flex items-center gap-2">
+                                <input type="time" value="${rec.timeIn || ''}" onchange="handleTimeInputChange('${st.id}', this.value)"
+                                    class="w-28 sm:w-32 h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-50 dark:bg-navy-950/70 text-xs sm:text-sm font-semibold text-slate-800 dark:text-slate-200 outline-none focus:border-blue-500 transition-colors">
+                                <button type="button" onclick="stampCurrentTime('${st.id}')" title="Isi Jam Sekarang"
+                                    class="tap-btn w-9 h-9 rounded-xl bg-blue-600 hover:bg-blue-500 text-white flex items-center justify-center shadow-sm shadow-blue-600/25 shrink-0">
+                                    <i data-lucide="clock" class="w-4 h-4"></i>
+                                </button>
+                            </div>
+                        </td>
+                        <td class="py-3.5 pl-3 pr-4">
+                            <div class="inline-flex items-center w-full max-w-xs h-10 px-1.5 rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-50/70 dark:bg-navy-950/60 gap-1">
+                                <button type="button" onclick="toggle5SStatus('${st.id}', true)" title="5S Terpenuhi (✓)"
+                                    class="tap-btn w-8 h-7 rounded-lg flex items-center justify-center text-xs font-extrabold transition-all shrink-0 ${
+                                        isCheckActive
+                                            ? 'bg-emerald-500 text-white shadow-sm shadow-emerald-500/30'
+                                            : 'text-slate-400 hover:text-emerald-400 hover:bg-slate-200/60 dark:hover:bg-navy-800'
+                                    }">✓</button>
+                                <button type="button" onclick="toggle5SStatus('${st.id}', false)" title="5S Tidak Terpenuhi (✕)"
+                                    class="tap-btn w-8 h-7 rounded-lg flex items-center justify-center text-xs font-extrabold transition-all shrink-0 ${
+                                        isCrossActive
+                                            ? 'bg-rose-500 text-white shadow-sm shadow-rose-500/30'
+                                            : 'text-slate-400 hover:text-rose-400 hover:bg-slate-200/60 dark:hover:bg-navy-800'
+                                    }">✕</button>
+                                <input type="text" value="${escapeHtml(rec.note || '')}" oninput="handleNoteChange('${st.id}', this.value)" placeholder="Ket..."
+                                    class="w-full min-w-[95px] h-7 px-2.5 rounded-lg border border-slate-200/80 dark:border-slate-700/70 bg-white dark:bg-navy-900/90 text-xs text-slate-800 dark:text-slate-200 placeholder-slate-400 dark:placeholder-slate-500 outline-none focus:border-blue-500">
+                            </div>
+                        </td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+            });
+
+            if (totalShown === 0) {
+                tbody.innerHTML = `<tr><td colspan="4" class="text-center py-8 text-xs text-slate-400">Nama siswa tidak ditemukan.</td></tr>`;
+            }
+
+            lucide.createIcons();
+            updateStats();
+        };
+
+        // ==================== INTERACTION LOGIC ====================
+        window.stampCurrentTime = function(studentId) {
+            const rec = attendanceRecords[studentId];
+            rec.timeIn = getCurrentHHMM();
+            if (rec.pass5S === null) rec.pass5S = true;
+            rec.status = deriveStatusFromRecord(rec);
+            renderStudentList();
+            persistAttendanceToCloud();
+        };
+
+        window.handleTimeInputChange = function(studentId, timeVal) {
+            const rec = attendanceRecords[studentId];
+            rec.timeIn = timeVal;
+            if (timeVal && rec.pass5S === null) rec.pass5S = true;
+            rec.status = deriveStatusFromRecord(rec);
+            renderStudentList();
+            persistAttendanceToCloud();
+        };
+
+        window.toggle5SStatus = function(studentId, value) {
+            const rec = attendanceRecords[studentId];
+            if (rec.pass5S === value) {
+                rec.pass5S = null;
+            } else {
+                rec.pass5S = value;
+                if (!rec.timeIn) rec.timeIn = getCurrentHHMM();
+            }
+            rec.status = deriveStatusFromRecord(rec);
+            renderStudentList();
+            persistAttendanceToCloud();
+        };
+
+        window.handleNoteChange = function(studentId, noteVal) {
+            const rec = attendanceRecords[studentId];
+            rec.note = noteVal;
+            rec.status = deriveStatusFromRecord(rec);
+            clearTimeout(saveTimeout);
+            saveTimeout = setTimeout(() => persistAttendanceToCloud(), 500);
+        };
+
+        window.markVisibleAllPresentNow = function() {
+            const nowStr = getCurrentHHMM();
+            studentsList.forEach(st => {
+                if (selectedClass === 'ALL' || st.className === selectedClass) {
+                    const rec = attendanceRecords[st.id];
+                    if (!rec.timeIn) rec.timeIn = nowStr;
+                    rec.pass5S = true;
+                    rec.status = deriveStatusFromRecord(rec);
+                }
+            });
+            renderStudentList();
+            persistAttendanceToCloud();
+            showToast(`Semua siswa diisi jam ${nowStr} + ✓ 5S!`, "success");
+        };
+
+        window.handleDateChange = function() {
+            const newDate = document.getElementById('input-date').value;
+            if (!newDate) return;
+            currentDate = newDate;
+            subscribeToDateAttendance(currentDate);
+        };
+
+        window.debounceSaveOfficer = function() {
+            officerName = document.getElementById('input-officer').value;
+            if (officerName.trim()) {
+                localStorage.setItem('benwa_operator_name', officerName.trim());
+                updateVisitorActivity({ operatorName: officerName.trim() });
+            }
+            clearTimeout(saveTimeout);
+            saveTimeout = setTimeout(() => persistAttendanceToCloud(), 600);
+        };
+
+        // ==================== STATS ====================
+        function calculateSummaryStats() {
+            const total = studentsList.length;
+            let hadir = 0, terlambat = 0, sakit = 0, izin = 0, alpha = 0;
+            let pass5SCount = 0, evaluated5SCount = 0;
+
+            studentsList.forEach(st => {
+                const rec = attendanceRecords[st.id];
+                if (!rec) return;
+                const stCode = deriveStatusFromRecord(rec);
+                if (stCode === 'H') hadir++;
+                else if (stCode === 'T') terlambat++;
+                else if (stCode === 'S') sakit++;
+                else if (stCode === 'I') izin++;
+                else if (stCode === 'A') alpha++;
+
+                if (rec.pass5S === true) {
+                    pass5SCount++;
+                    evaluated5SCount++;
+                } else if (rec.pass5S === false) {
+                    evaluated5SCount++;
+                }
+            });
+
+            const absentTotal = sakit + izin + alpha;
+            const compliance5SPct = evaluated5SCount > 0 ? Math.round((pass5SCount / evaluated5SCount) * 100) : 0;
+            return { total, hadir, terlambat, sakit, izin, alpha, absentTotal, compliance5SPct };
+        }
+
+        function updateStats() {
+            const s = calculateSummaryStats();
+            document.getElementById('stat-hadir').textContent = s.hadir;
+            document.getElementById('stat-terlambat').textContent = s.terlambat;
+            document.getElementById('stat-absen').textContent = s.absentTotal;
+            document.getElementById('stat-5s').textContent = `${s.compliance5SPct}%`;
+        }
+
+        // ==================== EXPORT EXCEL (.XLSX) & CSV ====================
+        function formatSymbol5S(rec) {
+            if (!rec || rec.pass5S === null || rec.pass5S === undefined) return '-';
+            return rec.pass5S ? '✓' : '✕';
+        }
+
+        function generateRawCSVContent() {
+            const headers = ["Tanggal", "Petugas", "Kelas", "No", "Nama Siswa", "Jam Masuk", "Status", "Status_5S", "Keterangan"];
+            const rows = [headers.join(",")];
+
+            CLASS_ORDER.forEach(cls => {
+                studentsList.filter(s => s.className === cls).forEach((st, idx) => {
+                    const rec = attendanceRecords[st.id] || {};
+                    const stCode = deriveStatusFromRecord(rec) || '-';
+                    rows.push([
+                        currentDate,
+                        `"${(officerName || '-').replace(/"/g, '""')}"`,
+                        `"${cls}"`,
+                        idx + 1,
+                        `"${st.name.replace(/"/g, '""')}"`,
+                        rec.timeIn || '--:--',
+                        stCode,
+                        formatSymbol5S(rec),
+                        `"${(rec.note || '').replace(/"/g, '""')}"`
+                    ].join(","));
+                });
+            });
+            return rows.join("\n");
+        }
+
+        window.exportCSV = function() {
+            const csv = generateRawCSVContent();
+            const blob = new Blob(["\uFEFF" + csv], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement("a");
+            link.href = url;
+            link.setAttribute("download", `Absensi_5S_BentaraWacana_${currentDate}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            showToast("File CSV berhasil diunduh!", "success");
+        };
+
+        window.exportFormattedExcel = function() {
+            if (typeof XLSX === 'undefined') {
+                showToast("Pustaka Excel sedang dimuat...", "error");
+                return;
+            }
+            const wb = XLSX.utils.book_new();
+            const stats = calculateSummaryStats();
+            const wsData = [
+                ["LAPORAN ABSENSI & PENILAIAN 5S - SMA BENTARA WACANA"],
+                [`Tanggal: ${currentDate}`, "", `Petugas: ${officerName || '-'}`, "", `Kepatuhan 5S: ${stats.compliance5SPct}%`, "", `Hadir: ${stats.hadir} | Terlambat: ${stats.terlambat} | S/I/A: ${stats.absentTotal}`],
+                []
+            ];
+            const classHeaderRow = [], subHeaderRow = [];
+            CLASS_ORDER.forEach(cls => {
+                classHeaderRow.push(cls.toUpperCase(), "", "", "", "", "");
+                subHeaderRow.push("No", "Nama Siswa", "Jam", "5S", "Ket", "");
+            });
+            wsData.push(classHeaderRow, subHeaderRow);
+
+            const classGroups = CLASS_ORDER.map(cls => studentsList.filter(s => s.className === cls));
+            const maxRows = Math.max(...classGroups.map(g => g.length));
+
+            for (let r = 0; r < maxRows; r++) {
+                const rowArr = [];
+                classGroups.forEach(group => {
+                    if (r < group.length) {
+                        const st = group[r];
+                        const rec = attendanceRecords[st.id] || {};
+                        rowArr.push(r + 1, st.name, rec.timeIn || '-', formatSymbol5S(rec), rec.note || '', "");
+                    } else {
+                        rowArr.push("", "", "", "", "", "");
+                    }
+                });
+                wsData.push(rowArr);
+            }
+
+            const wsSideBySide = XLSX.utils.aoa_to_sheet(wsData);
+            XLSX.utils.book_append_sheet(wb, wsSideBySide, "Rekap Kelas Berdampingan");
+            XLSX.writeFile(wb, `Absensi_5S_BentaraWacana_${currentDate}.xlsx`);
+            showToast("File Excel (.xlsx) berhasil diunduh!", "success");
+        };
+
+        // ==================== GOOGLE DRIVE SYNC ====================
+        window.saveGoogleDriveConfig = async function() {
+            const urlVal = document.getElementById('input-gas-url').value.trim();
+            const folderVal = document.getElementById('input-gdrive-folder').value.trim() || "Absensi_5S_SMA_Bentara_Wacana";
+            gdriveConfig = { gasUrl: urlVal, folderName: folderVal };
+
+            if (db && currentUser) {
+                try {
+                    await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'gdrive_config'), {
+                        ...gdriveConfig, updatedAt: new Date().toISOString()
+                    });
+                    showToast("Pengaturan Drive tersimpan di Cloud!", "success");
+                } catch (err) {
+                    showToast("Gagal menyimpan pengaturan.", "error");
+                }
+            }
+        };
+
+        window.saveToGoogleDrive = async function() {
+            await persistAttendanceToCloud();
+            if (!gdriveConfig.gasUrl) {
+                showToast("Atur URL Google Apps Script terlebih dahulu di tab Drive & Siswa.", "info");
+                switchTab('pengaturan');
+                return;
+            }
+            const btn = document.getElementById('btn-gdrive-top');
+            const orig = btn.innerHTML;
+            btn.disabled = true;
+            btn.innerHTML = `<span>Mengirim...</span>`;
+            try {
+                await fetch(gdriveConfig.gasUrl, {
+                    method: 'POST',
+                    mode: 'no-cors',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: JSON.stringify({
+                        date: currentDate,
+                        officer: officerName || "Petugas",
+                        folderName: gdriveConfig.folderName,
+                        csvContent: generateRawCSVContent()
+                    })
+                });
+                showToast(`Terkirim ke Google Drive (${currentDate})!`, "success");
+            } catch (err) {
+                showToast("Gagal mengirim ke Google Drive.", "error");
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = orig;
+                lucide.createIcons();
+            }
+        };
+
+        window.copyGasCode = function() {
+            const codeText = document.getElementById('gas-script-code').innerText;
+            navigator.clipboard.writeText(codeText);
+            showToast("Kode Apps Script disalin!", "success");
+        };
+
+        // ==================== HISTORY & MASTER SISWA ====================
+        window.loadHistoryList = async function() {
+            const container = document.getElementById('history-list');
+            container.innerHTML = `<p class="text-xs text-slate-400 col-span-full">Memuat riwayat...</p>`;
+            if (!db || !currentUser) return;
+
+            try {
+                const snap = await getDocs(collection(db, 'artifacts', appId, 'public', 'data', 'attendance_daily'));
+                const docs = [];
+                snap.forEach(d => docs.push(d.data()));
+                docs.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+
+                if (docs.length === 0) {
+                    container.innerHTML = `<p class="text-xs text-slate-400 col-span-full">Belum ada data tersimpan.</p>`;
+                    return;
+                }
+
+                container.innerHTML = docs.map(item => {
+                    const sum = item.summary || { hadir: 0, terlambat: 0, absentTotal: 0, compliance5SPct: 0 };
+                    return `
+                        <div class="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-navy-850/60 flex flex-col justify-between gap-2.5">
+                            <div>
+                                <div class="flex items-center justify-between">
+                                    <span class="text-xs font-bold text-slate-900 dark:text-white">${formatDateIndo(item.date)}</span>
+                                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-500/15 text-blue-600 dark:text-blue-400">5S: ${sum.compliance5SPct}%</span>
+                                </div>
+                                <div class="flex gap-3 mt-1.5 text-[11px] font-bold">
+                                    <span class="text-emerald-500">H: ${sum.hadir}</span>
+                                    <span class="text-amber-500">T: ${sum.terlambat}</span>
+                                    <span class="text-rose-500">S/I/A: ${sum.absentTotal}</span>
+                                </div>
+                            </div>
+                            <button onclick="openHistoryDate('${item.date}')" class="w-full py-1.5 rounded-lg bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-700 text-xs font-bold text-blue-600 dark:text-blue-400">
+                                Buka Tanggal Ini
+                            </button>
+                        </div>
+                    `;
+                }).join('');
+            } catch (err) {
+                container.innerHTML = `<p class="text-xs text-rose-500 col-span-full">Gagal memuat riwayat.</p>`;
+            }
+        };
+
+        window.openHistoryDate = function(dateStr) {
+            currentDate = dateStr;
+            document.getElementById('input-date').value = dateStr;
+            subscribeToDateAttendance(dateStr);
+            switchTab('absensi');
+        };
+
+        function renderMasterStudentList() {
+            const grid = document.getElementById('master-student-grid');
+            const totalBadge = document.getElementById('total-master-count');
+            if (totalBadge) totalBadge.textContent = studentsList.length;
+            if (!grid) return;
+
+            grid.innerHTML = CLASS_ORDER.map(cls => {
+                const list = studentsList.filter(s => s.className === cls);
+                return `
+                    <div class="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-navy-850/50 p-3">
+                        <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-700/80 pb-1.5 mb-2">
+                            <h4 class="text-xs font-bold text-slate-900 dark:text-white">${cls}</h4>
+                            <span class="text-[11px] font-semibold text-slate-400">${list.length}</span>
+                        </div>
+                        <ul class="space-y-1 max-h-48 overflow-y-auto">
+                            ${list.map((st, i) => `
+                                <li class="flex items-center justify-between text-xs py-0.5 px-1.5 rounded hover:bg-white dark:hover:bg-navy-800">
+                                    <span><strong class="text-slate-400 mr-1">${i + 1}.</strong>${escapeHtml(st.name)}</span>
+                                    <button onclick="deleteStudent('${st.id}', '${escapeHtml(st.name)}')" class="text-slate-400 hover:text-rose-500 p-0.5">
+                                        <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                                    </button>
+                                </li>
+                            `).join('')}
+                        </ul>
+                    </div>
+                `;
+            }).join('');
+            lucide.createIcons();
+        }
+
+        window.handleAddStudent = async function(e) {
+            e.preventDefault();
+            const nameInput = document.getElementById('new-student-name');
+            const className = document.getElementById('new-student-class').value;
+            const name = nameInput.value.trim();
+            if (!name) return;
+
+            studentsList.push({ id: `${className.replace(/\s+/g, '_')}_${Date.now()}`, name, className });
+            nameInput.value = '';
+            ensureAttendanceStructure();
+            renderClassPills();
+            renderStudentList();
+            renderMasterStudentList();
+
+            if (db && currentUser) {
+                await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'students_master'), {
+                    list: studentsList, updatedAt: new Date().toISOString()
+                });
+            }
+            showToast(`"${name}" ditambahkan!`, "success");
+        };
+
+        window.deleteStudent = function(studentId, studentName) {
+            openConfirmModal("Hapus Siswa", `Hapus "${studentName}" dari daftar?`, async () => {
+                studentsList = studentsList.filter(s => s.id !== studentId);
+                renderClassPills();
+                renderStudentList();
+                renderMasterStudentList();
+                if (db && currentUser) {
+                    await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'students_master'), {
+                        list: studentsList, updatedAt: new Date().toISOString()
+                    });
+                }
+                showToast(`"${studentName}" dihapus.`, "info");
+            });
+        };
+
+        window.resetDefaultStudents = function() {
+            openConfirmModal("Reset Data Siswa", "Kembalikan ke daftar awal siswa SMA Bentara Wacana?", async () => {
+                studentsList = buildInitialStudents();
+                ensureAttendanceStructure();
+                renderClassPills();
+                renderStudentList();
+                renderMasterStudentList();
+                if (db && currentUser) {
+                    await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'students_master'), {
+                        list: studentsList, updatedAt: new Date().toISOString()
+                    });
+                }
+                showToast("Daftar siswa direset ke data awal.", "success");
+            });
+        };
+
+        // ==================== UTILITIES ====================
+        window.switchTab = function(tabName) {
+            ['absensi', 'rekap', 'pengaturan'].forEach(t => {
+                document.getElementById(`view-${t}`).classList.add('hidden');
+                const btn = document.getElementById(`tab-${t}`);
+                btn.className = "py-1.5 px-2 rounded-lg text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-all";
+            });
+
+            document.getElementById(`view-${tabName}`).classList.remove('hidden');
+            const activeBtn = document.getElementById(`tab-${tabName}`);
+            activeBtn.className = "py-1.5 px-2 rounded-lg text-xs sm:text-sm font-bold bg-white dark:bg-navy-800 text-blue-600 dark:text-blue-400 shadow-sm transition-all";
+
+            updateVisitorActivity({ activeTab: tabName });
+            if (tabName === 'rekap') loadHistoryList();
+            lucide.createIcons();
+        };
+
+        window.toggleDarkMode = function() { document.documentElement.classList.toggle('dark'); };
+        window.toggleDriveGuideModal = function(show) {
+            const modal = document.getElementById('drive-guide-modal');
+            modal.classList.toggle('hidden', !show);
+            modal.classList.toggle('flex', show);
+        };
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const bg = type === 'success' ? 'bg-emerald-600 text-white' : type === 'error' ? 'bg-rose-600 text-white' : 'bg-navy-800 text-white border border-slate-700';
+            toast.className = `pointer-events-auto px-3.5 py-2.5 rounded-xl shadow-lg text-xs font-bold transition-all duration-200 ${bg}`;
+            toast.textContent = message;
+            container.appendChild(toast);
+            setTimeout(() => toast.remove(), 3000);
+        }
+
+        function openConfirmModal(title, message, onConfirm) {
+            const modal = document.getElementById('confirm-modal');
+            document.getElementById('confirm-title').textContent = title;
+            document.getElementById('confirm-message').textContent = message;
+            document.getElementById('confirm-btn-yes').onclick = () => { closeConfirmModal(); onConfirm(); };
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        window.closeConfirmModal = function() {
+            const modal = document.getElementById('confirm-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        };
+
+        function formatDateIndo(dateStr) {
+            if (!dateStr) return "-";
+            const [y, m, d] = dateStr.split('-');
+            const months = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
+            return `${d} ${months[parseInt(m, 10) - 1]} ${y}`;
+        }
+
+        function escapeHtml(str) {
+            return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
+        }
+
+        window.addEventListener('DOMContentLoaded', initApp);
+    </script>
+</body>
+</html>
