@@ -37,8 +37,16 @@
         .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
         .tap-btn { transition: transform 0.08s ease, background-color 0.15s ease, border-color 0.15s ease; }
         .tap-btn:active { transform: scale(0.93); }
-        input[type="time"]::-webkit-calendar-picker-indicator { opacity: 0.55; cursor: pointer; }
-        html.dark input[type="time"]::-webkit-calendar-picker-indicator { filter: invert(1); opacity: 0.45; }
+
+        /* Styling input time agar ikon jam selaras dengan tema gelap/terang */
+        input[type="time"]::-webkit-calendar-picker-indicator {
+            opacity: 0.55;
+            cursor: pointer;
+        }
+        html.dark input[type="time"]::-webkit-calendar-picker-indicator {
+            filter: invert(1);
+            opacity: 0.45;
+        }
     </style>
 </head>
 <body class="bg-slate-50 text-slate-800 dark:bg-navy-950 dark:text-slate-100 min-h-screen flex flex-col pb-20 sm:pb-8">
@@ -46,30 +54,118 @@
     <!-- Toast Notification -->
     <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-xs w-full pointer-events-none"></div>
 
+    <!-- Modal Masuk: Petugas atau Mode Admin -->
+    <div id="entry-role-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+        <div class="bg-white dark:bg-navy-900 rounded-2xl max-w-md w-full p-5 sm:p-6 border border-slate-200 dark:border-slate-800 shadow-2xl space-y-4">
+            <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-sm shadow-blue-600/30">
+                        <i data-lucide="user-check" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h2 class="text-base font-extrabold text-slate-900 dark:text-white">Masuk Absensi 5S</h2>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">Pilih peran sebelum mulai mencatat atau mengecek</p>
+                    </div>
+                </div>
+                <button type="button" id="btn-close-entry-modal" onclick="closeEntryModal()" class="hidden p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+
+            <!-- Pilihan Mode -->
+            <div class="grid grid-cols-2 gap-2 bg-slate-100 dark:bg-navy-950 p-1 rounded-xl border border-slate-200/70 dark:border-slate-800">
+                <button type="button" id="role-tab-petugas" onclick="setEntryRoleTab('petugas')" class="py-2 px-3 rounded-lg text-xs font-bold bg-white dark:bg-navy-800 text-blue-600 dark:text-blue-400 shadow-sm transition-all flex items-center justify-center gap-1.5">
+                    <i data-lucide="shield-check" class="w-3.5 h-3.5"></i>
+                    <span>Petugas</span>
+                </button>
+                <button type="button" id="role-tab-admin" onclick="setEntryRoleTab('admin')" class="py-2 px-3 rounded-lg text-xs font-bold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-all flex items-center justify-center gap-1.5">
+                    <i data-lucide="lock" class="w-3.5 h-3.5"></i>
+                    <span>Mode Admin</span>
+                </button>
+            </div>
+
+            <!-- Form Petugas -->
+            <form id="form-petugas-entry" onsubmit="handlePetugasEntrySubmit(event)" class="space-y-3">
+                <div>
+                    <label for="modal-officer-name" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                        Nama Petugas <span class="text-rose-500">*</span>
+                    </label>
+                    <input type="text" id="modal-officer-name" required placeholder="Contoh: Bima / Raka..." class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-navy-850 px-3.5 py-2.5 text-sm font-semibold text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-blue-500">
+                    <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1.5 leading-relaxed">
+                        Nama beserta <strong>jam masuk</strong> Anda akan tercatat pada daftar petugas hari ini. Jika ada petugas lain masuk bersamaan atau menyusul, namanya dan jam masuknya akan ditambahkan berurutan.
+                    </p>
+                </div>
+
+                <div id="modal-today-officers-preview" class="p-2.5 rounded-xl bg-slate-50 dark:bg-navy-950/70 border border-slate-200/80 dark:border-slate-800 text-xs">
+                    <span class="font-bold text-slate-500 dark:text-slate-400">Petugas &amp; jam masuk hari ini:</span>
+                    <div id="modal-officers-list-text" class="font-bold text-blue-600 dark:text-blue-400 mt-1">Belum ada petugas</div>
+                </div>
+
+                <button type="submit" class="tap-btn w-full py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-sm font-bold shadow-sm shadow-blue-600/25 flex items-center justify-center gap-2">
+                    <i data-lucide="log-in" class="w-4 h-4"></i>
+                    <span>Masuk sebagai Petugas</span>
+                </button>
+            </form>
+
+            <!-- Panel Mode Admin (Dengan PIN) -->
+            <form id="panel-admin-entry" onsubmit="handleAdminEntrySubmit(event)" class="hidden space-y-3">
+                <div class="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-800 dark:text-amber-200 leading-relaxed space-y-1">
+                    <p class="font-bold flex items-center gap-1.5">
+                        <i data-lucide="shield-alert" class="w-4 h-4 text-amber-500 shrink-0"></i>
+                        <span>Mode Admin (Dilindungi PIN)</span>
+                    </p>
+                    <p>Masuk tanpa masuk ke daftar petugas hari ini. Masukkan PIN admin (default: <span class="font-mono font-bold">1234</span>).</p>
+                </div>
+
+                <div>
+                    <label for="modal-admin-pin" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                        PIN Admin <span class="text-rose-500">*</span>
+                    </label>
+                    <input type="password" id="modal-admin-pin" inputmode="numeric" autocomplete="off" placeholder="Masukkan PIN admin..." class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-navy-850 px-3.5 py-2.5 text-sm font-mono font-bold text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-amber-500">
+                    <p id="admin-pin-error" class="hidden text-[11px] font-bold text-rose-500 mt-1">PIN admin salah. Silakan coba lagi.</p>
+                </div>
+
+                <button type="submit" class="tap-btn w-full py-2.5 px-4 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-sm font-bold shadow-sm shadow-amber-600/25 flex items-center justify-center gap-2">
+                    <i data-lucide="key-round" class="w-4 h-4"></i>
+                    <span>Verifikasi &amp; Masuk Mode Admin</span>
+                </button>
+            </form>
+        </div>
+    </div>
+
     <!-- Header Kompak & Sticky -->
     <header class="sticky top-0 z-30 bg-white/95 dark:bg-navy-900/95 backdrop-blur border-b border-slate-200 dark:border-slate-800/80">
         <div class="max-w-5xl mx-auto px-3 sm:px-6 py-2.5">
             <div class="flex items-center justify-between gap-2">
-                <div class="flex items-center gap-2.5">
+                <div class="flex items-center gap-2.5 min-w-0">
                     <div class="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center font-bold shadow-sm shadow-blue-600/30 shrink-0">
                         <i data-lucide="check-square" class="w-5 h-5"></i>
                     </div>
-                    <div>
-                        <h1 class="text-sm sm:text-base font-bold text-slate-900 dark:text-white leading-tight">
-                            Absensi5S BenWa 
+                    <div class="min-w-0">
+                        <h1 class="text-sm sm:text-base font-bold text-slate-900 dark:text-white leading-tight truncate">
+                            Absensi5S BenWa
                         </h1>
-                        <h1 class="text-xs sm:text-base font-bold text-slate-900 dark:text-white leading-tight">
+                        <p class="text-[11px] sm:text-xs font-semibold text-slate-600 dark:text-slate-300 leading-tight truncate">
                             By @gregoriusssbima
-                        </h1>
+                        </p>
                         <div class="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
-                            <span id="sync-dot" class="w-2 h-2 rounded-full bg-amber-500"></span>
-                            <span id="sync-status-text">Menghubungkan...</span>
+                            <span id="sync-dot" class="w-2 h-2 rounded-full bg-amber-500 shrink-0"></span>
+                            <span id="sync-status-text" class="truncate">Menghubungkan...</span>
                         </div>
                     </div>
                 </div>
 
-                <div class="flex items-center gap-1.5 sm:gap-2">
+                <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                    <!-- Badge Sesi Petugas / Admin -->
+                    <button type="button" onclick="openEntryModal(true)" id="session-badge-btn" title="Ganti Petugas atau Mode Admin" class="tap-btn inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-100/80 dark:bg-navy-850 text-xs font-bold text-slate-700 dark:text-slate-200 hover:border-blue-500/50">
+                        <i data-lucide="user" class="w-3.5 h-3.5 text-blue-500 shrink-0"></i>
+                        <span id="session-badge-text" class="max-w-[110px] sm:max-w-[170px] truncate">Memuat...</span>
+                    </button>
+
+                    <!-- Input Tanggal -->
                     <input type="date" id="input-date" onchange="handleDateChange()" class="rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-100/80 dark:bg-navy-850 px-2.5 py-1.5 text-xs sm:text-sm font-semibold text-slate-800 dark:text-slate-100 outline-none focus:ring-2 focus:ring-blue-500">
+                    
+                    <!-- Toggle Tema -->
                     <button onclick="toggleDarkMode()" title="Ganti Tema Terang/Gelap" class="p-2 rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-100/80 dark:bg-navy-850 text-slate-600 dark:text-slate-300 hover:border-blue-500/50">
                         <i data-lucide="moon" class="w-4 h-4 block dark:hidden"></i>
                         <i data-lucide="sun" class="w-4 h-4 hidden dark:block text-amber-400"></i>
@@ -77,8 +173,22 @@
                 </div>
             </div>
 
+            <!-- Strip Info Petugas & Jam Masuk Hari Ini + Mode Admin -->
+            <div class="mt-2 flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-slate-100/80 dark:bg-navy-950/70 border border-slate-200/70 dark:border-slate-800/80 text-[11px]">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                    <span class="font-bold text-slate-500 dark:text-slate-400">Petugas &amp; Jam Masuk:</span>
+                    <span id="header-officers-display" class="font-extrabold text-blue-600 dark:text-blue-400">-</span>
+                    <span id="admin-mode-pill" class="hidden px-2 py-0.5 rounded-full font-extrabold bg-amber-500/15 text-amber-600 dark:text-amber-400">
+                        MODE ADMIN (Tidak masuk list petugas)
+                    </span>
+                </div>
+                <button type="button" onclick="openEntryModal(true)" class="font-bold text-blue-600 dark:text-blue-400 hover:underline">
+                    + Tambah Petugas / Ganti Mode
+                </button>
+            </div>
+
             <!-- 3 Tab Navigasi -->
-            <div class="grid grid-cols-3 gap-1 mt-2.5 bg-slate-100 dark:bg-navy-950/90 p-1 rounded-xl border border-transparent dark:border-slate-800/80">
+            <div class="grid grid-cols-3 gap-1 mt-2 bg-slate-100 dark:bg-navy-950/90 p-1 rounded-xl border border-transparent dark:border-slate-800/80">
                 <button onclick="switchTab('absensi')" id="tab-absensi" class="py-1.5 px-2 rounded-lg text-xs sm:text-sm font-bold bg-white dark:bg-navy-800 text-blue-600 dark:text-blue-400 shadow-sm transition-all">
                     Absensi Harian
                 </button>
@@ -94,8 +204,11 @@
 
     <!-- Main Container -->
     <main class="flex-1 max-w-5xl w-full mx-auto px-3 sm:px-6 pt-4 space-y-4">
+
         <!-- ==================== TAB 1: ABSENSI HARIAN ==================== -->
         <section id="view-absensi" class="space-y-3.5">
+
+            <!-- Ringkasan Statistik 1 Baris -->
             <div class="grid grid-cols-4 gap-2 bg-white dark:bg-navy-900 p-2.5 rounded-2xl border border-slate-200 dark:border-slate-800/80 shadow-sm text-center">
                 <div class="p-1.5 rounded-xl bg-emerald-500/10">
                     <span class="block text-[10px] font-bold uppercase text-emerald-600 dark:text-emerald-400">Hadir</span>
@@ -115,8 +228,12 @@
                 </div>
             </div>
 
-            <div class="flex gap-1.5 overflow-x-auto no-scrollbar pb-1" id="class-pills"></div>
+            <!-- Filter Kelas Horizontal Pill -->
+            <div class="flex gap-1.5 overflow-x-auto no-scrollbar pb-1" id="class-pills">
+                <!-- Di-render via JS -->
+            </div>
 
+            <!-- Bar Pencarian & Aksi Cepat -->
             <div class="flex flex-col sm:flex-row gap-2">
                 <div class="relative flex-1">
                     <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-2.5"></i>
@@ -138,6 +255,7 @@
                 </div>
             </div>
 
+            <!-- Tabel Absensi -->
             <div class="bg-white dark:bg-navy-900 rounded-2xl border border-slate-200 dark:border-slate-800/90 shadow-sm overflow-hidden">
                 <div class="overflow-x-auto">
                     <table class="w-full text-left border-collapse">
@@ -149,11 +267,14 @@
                                 <th class="py-3.5 pl-3 pr-4 min-w-[235px]">STATUS 5S &amp; KETERANGAN</th>
                             </tr>
                         </thead>
-                        <tbody id="students-tbody" class="divide-y divide-slate-100 dark:divide-slate-800/70"></tbody>
+                        <tbody id="students-tbody" class="divide-y divide-slate-100 dark:divide-slate-800/70">
+                            <!-- Baris siswa di-render via JS -->
+                        </tbody>
                     </table>
                 </div>
             </div>
 
+            <!-- Bar Bawah: Ekspor Excel & Simpan Drive -->
             <div class="pt-1 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
                 <div class="flex flex-wrap items-center gap-3">
                     <span><strong class="text-emerald-500">✓</strong> = 5S Terpenuhi</span>
@@ -176,12 +297,16 @@
         <!-- ==================== TAB 2: REKAP & EKSPOR ==================== -->
         <section id="view-rekap" class="hidden space-y-4">
             <div class="bg-white dark:bg-navy-900 rounded-2xl p-4 sm:p-5 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
-                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div>
+                <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+                    <div class="space-y-1.5 flex-1">
                         <h2 class="text-base font-bold text-slate-900 dark:text-white">Ekspor Laporan &amp; Riwayat Cloud</h2>
-                        <p class="text-xs text-slate-500 dark:text-slate-400">Unduh laporan lengkap dengan jam masuk, status 5S (✓ / ✕), dan keterangan.</p>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">Daftar petugas dan jam masuk hari ini tercatat otomatis saat petugas masuk.</p>
+                        <div id="rekap-officers-detail" class="pt-1 flex flex-wrap gap-1.5">
+                            <!-- Di-render via JS -->
+                        </div>
                     </div>
-                    <div class="w-full sm:w-64">
+                    <div class="w-full sm:w-72">
+                        <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Ringkasan Petugas (Pisahkan koma)</label>
                         <input type="text" id="input-officer" oninput="debounceSaveOfficer()" placeholder="Nama Petugas Piket..." class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-navy-850 px-3 py-2 text-xs sm:text-sm font-medium outline-none focus:ring-2 focus:ring-blue-500">
                     </div>
                 </div>
@@ -202,6 +327,7 @@
                 </div>
             </div>
 
+            <!-- Riwayat Tersimpan di Cloud -->
             <div class="bg-white dark:bg-navy-900 rounded-2xl p-4 sm:p-5 border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
                 <div class="flex items-center justify-between">
                     <h3 class="text-sm font-bold text-slate-900 dark:text-white">Riwayat Tersimpan di Cloud</h3>
@@ -209,7 +335,9 @@
                         <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Muat Ulang
                     </button>
                 </div>
-                <div id="history-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+                <div id="history-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                    <!-- Di-render via JS -->
+                </div>
             </div>
         </section>
 
@@ -220,16 +348,16 @@
                     <div>
                         <h2 class="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
                             <i data-lucide="hard-drive" class="w-4 h-4 text-emerald-500"></i>
-                            <span>Integrasi Google Drive</span>
+                            <span>Integrasi Google Drive &amp; PIN Admin</span>
                         </h2>
-                        <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Tempel URL Google Apps Script agar file CSV otomatis tersimpan di folder Google Drive sekolah.</p>
+                        <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Atur URL Google Apps Script dan PIN keamanan untuk Mode Admin.</p>
                     </div>
                     <button onclick="toggleDriveGuideModal(true)" class="shrink-0 px-3 py-1.5 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 text-xs font-bold hover:bg-blue-500/20">
                         Panduan 3 Langkah
                     </button>
                 </div>
 
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div>
                         <label class="block text-[11px] font-bold uppercase text-slate-500 dark:text-slate-400 mb-1">Web App URL (Apps Script)</label>
                         <input type="url" id="input-gas-url" placeholder="https://script.google.com/macros/s/.../exec" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-navy-850 px-3 py-2 text-xs font-mono outline-none focus:ring-2 focus:ring-emerald-500">
@@ -237,6 +365,10 @@
                     <div>
                         <label class="block text-[11px] font-bold uppercase text-slate-500 dark:text-slate-400 mb-1">Nama Folder di Google Drive</label>
                         <input type="text" id="input-gdrive-folder" value="Absensi_5S_SMA_Bentara_Wacana" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-navy-850 px-3 py-2 text-xs font-medium outline-none focus:ring-2 focus:ring-emerald-500">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold uppercase text-slate-500 dark:text-slate-400 mb-1">PIN Mode Admin</label>
+                        <input type="text" id="input-admin-pin" value="1234" placeholder="Minimal 4 digit" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-navy-850 px-3 py-2 text-xs font-mono font-bold outline-none focus:ring-2 focus:ring-amber-500">
                     </div>
                 </div>
 
@@ -250,6 +382,7 @@
                 </div>
             </div>
 
+            <!-- Kelola Data Siswa -->
             <div class="bg-white dark:bg-navy-900 rounded-2xl p-4 sm:p-5 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <div>
@@ -261,6 +394,7 @@
                     </button>
                 </div>
 
+                <!-- Form Tambah Siswa -->
                 <form onsubmit="handleAddStudent(event)" class="flex flex-col sm:flex-row gap-2">
                     <input type="text" id="new-student-name" required placeholder="Nama siswa baru..." class="flex-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-navy-850 px-3 py-2 text-xs sm:text-sm outline-none focus:ring-2 focus:ring-blue-500">
                     <select id="new-student-class" class="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-navy-850 px-3 py-2 text-xs sm:text-sm outline-none focus:ring-2 focus:ring-blue-500">
@@ -275,9 +409,12 @@
                     </button>
                 </form>
 
-                <div id="master-student-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+                <div id="master-student-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                    <!-- Di-render via JS -->
+                </div>
             </div>
         </section>
+
     </main>
 
     <!-- Modal Panduan 3 Langkah Google Drive -->
@@ -334,7 +471,7 @@
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
         import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-        import { getFirestore, doc, setDoc, onSnapshot, collection, getDocs, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        import { getFirestore, doc, setDoc, onSnapshot, collection, getDocs } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
         // ==================== MASTER DATA SISWA SMA BENTARA WACANA ====================
         const DEFAULT_ROSTER = {
@@ -381,158 +518,284 @@
         let db = null;
         let auth = null;
         let currentUser = null;
-        let currentSessionId = null;
 
         let studentsList = [];
         let selectedClass = "ALL";
         let currentDate = new Date().toISOString().split('T')[0];
         let attendanceRecords = {};
+
+        // Sesi, PIN Admin, dan daftar petugas harian beserta jam masuk masing-masing
+        // Format tiap entry: { name: "Bima", checkInTime: "06:45" }
+        let adminPin = "1234";
+        let sessionRole = null; // 'petugas' | 'admin' | null
+        let activeOfficerName = "";
+        let dailyOfficerEntries = [];
+        let dailyOfficers = [];
         let officerName = "";
+
         let gdriveConfig = { gasUrl: "", folderName: "Absensi_5S_SMA_Bentara_Wacana" };
 
         let unsubscribeAttendance = null;
         let saveTimeout = null;
+        let hasChosenSessionInVisit = false;
 
-        // ==================== SISTEM PELACAK PENGUNJUNG & PERANGKAT ====================
-        function detectDeviceDetails() {
-            const ua = navigator.userAgent;
-            let deviceType = /tablet|ipad|playbook|silk/i.test(ua) ? "Tablet" :
-                             (/Mobile|Android|iP(hone|od)|IEMobile|BlackBerry/i.test(ua) ? "Mobile" : "Desktop / Laptop");
-            
-            let os = "Lainnya";
-            if (/Windows NT 10.0/i.test(ua)) os = "Windows 10/11";
-            else if (/Windows/i.test(ua)) os = "Windows";
-            else if (/Android/i.test(ua)) {
-                const match = ua.match(/Android\s([0-9.]+)/);
-                os = match ? `Android ${match[1]}` : "Android";
-            }
-            else if (/iPhone|iPad|iPod/i.test(ua)) os = "iOS / iPadOS";
-            else if (/Mac OS X/i.test(ua)) os = "macOS";
-            else if (/Linux/i.test(ua)) os = "Linux";
-
-            let browser = "Lainnya";
-            if (/Edg\//i.test(ua)) browser = "Microsoft Edge";
-            else if (/OPR\//i.test(ua) || /Opera/i.test(ua)) browser = "Opera";
-            else if (/Chrome\//i.test(ua)) browser = "Google Chrome";
-            else if (/Safari\//i.test(ua) && !/Chrome/i.test(ua)) browser = "Safari";
-            else if (/Firefox\//i.test(ua)) browser = "Mozilla Firefox";
-
-            // Deteksi model perangkat (khususnya Android)
-            let deviceModel = deviceType;
-            const androidModelMatch = ua.match(/Android[^;]+;\s*([^;)]+)\s*(?:Build|\))/i);
-            if (androidModelMatch && androidModelMatch[1]) {
-                deviceModel = androidModelMatch[1].trim();
-            } else if (/iPhone/i.test(ua)) {
-                deviceModel = "Apple iPhone";
-            } else if (/iPad/i.test(ua)) {
-                deviceModel = "Apple iPad";
-            } else if (/Macintosh/i.test(ua)) {
-                deviceModel = "Apple Mac";
-            } else if (/Windows/i.test(ua)) {
-                deviceModel = "PC Windows";
-            }
-
-            return {
-                deviceType,
-                deviceModel,
-                os,
-                browser,
-                screenResolution: `${window.screen.width}x${window.screen.height}`,
-                language: navigator.language || "id-ID",
-                timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Jakarta",
-                userAgent: ua
-            };
+        // ==================== HELPER WAKTU, PETUGAS & PIN ADMIN ====================
+        function getCurrentHHMM() {
+            const now = new Date();
+            const hh = String(now.getHours()).padStart(2, '0');
+            const mm = String(now.getMinutes()).padStart(2, '0');
+            return `${hh}:${mm}`;
         }
 
-        async function startVisitorTracking() {
-            if (!db || !currentUser) return;
-            
-            const sessionKey = 'benwa_visitor_session_id';
-            let sid = sessionStorage.getItem(sessionKey);
-            if (!sid) {
-                sid = `sess_${Date.now()}_${Math.random().toString(36).substring(2, 8)}`;
-                sessionStorage.setItem(sessionKey, sid);
-            }
-            currentSessionId = sid;
-
-            const deviceInfo = detectDeviceDetails();
-            let geoInfo = {
-                ip: "Tidak terdeteksi",
-                city: "Unknown",
-                region: "Unknown",
-                country: "Indonesia",
-                isp: "Unknown",
-                lat: null,
-                lon: null,
-                locationSource: "IP Geolocation"
-            };
-
-            // Ambil data lokasi & IP dari API publik HTTPS
-            try {
-                const res = await fetch('https://ipwho.is/');
-                const data = await res.json();
-                if (data && data.success) {
-                    geoInfo = {
-                        ip: data.ip || "Unknown",
-                        city: data.city || "Unknown",
-                        region: data.region || "Unknown",
-                        country: data.country || "Indonesia",
-                        isp: data.connection?.isp || data.connection?.org || "Unknown",
-                        lat: data.latitude || null,
-                        lon: data.longitude || null,
-                        locationSource: "IP Geolocation"
-                    };
+        function normalizeOfficerEntries(rawEntries, rawOfficers, fallbackStr = "") {
+            const entries = [];
+            const addEntry = (name, timeStr = "") => {
+                const cleanName = (name || '').trim();
+                if (!cleanName) return;
+                const cleanTime = (timeStr || '').trim();
+                const existing = entries.find(e => e.name.toLowerCase() === cleanName.toLowerCase());
+                if (existing) {
+                    if (!existing.checkInTime && cleanTime) {
+                        existing.checkInTime = cleanTime;
+                    }
+                    return;
                 }
-            } catch (e) {
-                console.warn("Geo IP lookup dilewati:", e);
+                entries.push({
+                    name: cleanName,
+                    checkInTime: cleanTime
+                });
+            };
+
+            if (Array.isArray(rawEntries)) {
+                rawEntries.forEach(item => {
+                    if (typeof item === 'string') {
+                        const match = item.match(/^(.*?)\s*\((\d{2}:\d{2})\)$/);
+                        if (match) addEntry(match[1], match[2]);
+                        else addEntry(item, "");
+                    } else if (item && typeof item === 'object') {
+                        addEntry(item.name, item.checkInTime || item.time || "");
+                    }
+                });
             }
 
-            const logDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'visitor_tracking', currentSessionId);
-            const savedOperator = localStorage.getItem('benwa_operator_name') || officerName || "Pengunjung Anonim";
+            const pushFromCommaList = (val) => {
+                if (typeof val !== 'string') return;
+                val.split(',').forEach(part => {
+                    const clean = part.trim();
+                    if (!clean) return;
+                    const match = clean.match(/^(.*?)\s*\((\d{2}:\d{2})\)$/);
+                    if (match) addEntry(match[1], match[2]);
+                    else addEntry(clean, "");
+                });
+            };
 
-            await setDoc(logDocRef, {
-                sessionId: currentSessionId,
-                uid: currentUser.uid,
-                operatorName: savedOperator,
-                statusOnline: true,
-                firstSeen: new Date().toISOString(),
-                lastActive: new Date().toISOString(),
-                lastActiveMs: Date.now(),
-                activeTab: "Absensi Harian",
-                pageUrl: window.location.href,
-                ...deviceInfo,
-                ...geoInfo
-            }, { merge: true });
+            if (Array.isArray(rawOfficers)) {
+                rawOfficers.forEach(pushFromCommaList);
+            }
+            if (fallbackStr) {
+                pushFromCommaList(fallbackStr);
+            }
 
-            // Heartbeat setiap 25 detik untuk status "Sedang Online" di Dashboard Monitor
-            setInterval(() => {
-                if (!db || !currentSessionId) return;
-                setDoc(logDocRef, {
-                    statusOnline: true,
-                    lastActive: new Date().toISOString(),
-                    lastActiveMs: Date.now()
-                }, { merge: true }).catch(() => {});
-            }, 25000);
-
-            // Tandai offline saat tab ditutup
-            window.addEventListener('beforeunload', () => {
-                setDoc(logDocRef, {
-                    statusOnline: false,
-                    lastActive: new Date().toISOString(),
-                    lastActiveMs: Date.now()
-                }, { merge: true }).catch(() => {});
-            });
+            return entries;
         }
 
-        async function updateVisitorActivity(extraData = {}) {
-            if (!db || !currentSessionId) return;
-            const logDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'visitor_tracking', currentSessionId);
-            await setDoc(logDocRef, {
-                lastActive: new Date().toISOString(),
-                lastActiveMs: Date.now(),
-                ...extraData
-            }, { merge: true }).catch(() => {});
+        function formatOfficerEntryLabel(entry) {
+            if (!entry) return "";
+            return entry.checkInTime ? `${entry.name} (${entry.checkInTime})` : entry.name;
         }
+
+        function syncOfficerStructures() {
+            dailyOfficers = dailyOfficerEntries.map(e => e.name);
+            officerName = dailyOfficerEntries.map(formatOfficerEntryLabel).join(', ');
+
+            const officerInput = document.getElementById('input-officer');
+            if (officerInput && document.activeElement !== officerInput) {
+                officerInput.value = dailyOfficers.join(', ');
+            }
+        }
+
+        function addOrUpdateOfficerToday(name, checkInTime = "") {
+            const cleanName = (name || '').trim();
+            if (!cleanName) return { isNew: false, entry: null };
+
+            const nowTime = checkInTime || getCurrentHHMM();
+            const existing = dailyOfficerEntries.find(e => e.name.toLowerCase() === cleanName.toLowerCase());
+
+            let isNew = false;
+            let targetEntry = existing;
+            if (!existing) {
+                targetEntry = { name: cleanName, checkInTime: nowTime };
+                dailyOfficerEntries.push(targetEntry);
+                isNew = true;
+            } else if (!existing.checkInTime) {
+                existing.checkInTime = nowTime;
+            }
+
+            activeOfficerName = cleanName;
+            syncOfficerStructures();
+            renderSessionHeaderUI();
+            return { isNew, entry: targetEntry };
+        }
+
+        function renderSessionHeaderUI() {
+            const badgeText = document.getElementById('session-badge-text');
+            const headerOfficers = document.getElementById('header-officers-display');
+            const adminPill = document.getElementById('admin-mode-pill');
+            const modalListText = document.getElementById('modal-officers-list-text');
+            const rekapDetail = document.getElementById('rekap-officers-detail');
+
+            const entriesFormatted = dailyOfficerEntries.map(formatOfficerEntryLabel);
+            const officersSummaryLabel = entriesFormatted.length > 0 ? entriesFormatted.join(', ') : 'Belum ada petugas';
+
+            if (headerOfficers) headerOfficers.textContent = officersSummaryLabel;
+
+            if (modalListText) {
+                if (dailyOfficerEntries.length === 0) {
+                    modalListText.innerHTML = `<span class="text-slate-400 font-semibold">Belum ada petugas tercatat hari ini</span>`;
+                } else {
+                    modalListText.innerHTML = dailyOfficerEntries.map((e, i) => `
+                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-blue-500/10 text-blue-600 dark:text-blue-400 mr-1 mb-1">
+                            <span>${i + 1}. ${escapeHtml(e.name)}</span>
+                            <span class="font-mono text-[10px] opacity-85">${e.checkInTime ? `Masuk ${escapeHtml(e.checkInTime)}` : '-'}</span>
+                        </span>
+                    `).join('');
+                }
+            }
+
+            if (rekapDetail) {
+                if (dailyOfficerEntries.length === 0) {
+                    rekapDetail.innerHTML = `<span class="text-xs text-slate-400">Belum ada petugas tercatat untuk tanggal ini.</span>`;
+                } else {
+                    rekapDetail.innerHTML = dailyOfficerEntries.map((e, i) => `
+                        <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-50 dark:bg-navy-950/70 text-xs">
+                            <span class="font-bold text-slate-400">${i + 1}.</span>
+                            <span class="font-bold text-slate-800 dark:text-slate-100">${escapeHtml(e.name)}</span>
+                            <span class="px-1.5 py-0.5 rounded bg-blue-500/15 text-blue-600 dark:text-blue-400 font-mono text-[11px] font-bold">
+                                ${e.checkInTime ? `Jam ${escapeHtml(e.checkInTime)}` : 'Jam -'}
+                            </span>
+                        </div>
+                    `).join('');
+                }
+            }
+
+            if (sessionRole === 'admin') {
+                if (badgeText) badgeText.textContent = 'Mode Admin';
+                if (adminPill) adminPill.classList.remove('hidden');
+            } else if (sessionRole === 'petugas') {
+                const currentEntry = dailyOfficerEntries.find(e => e.name.toLowerCase() === (activeOfficerName || '').toLowerCase());
+                const displayName = activeOfficerName || dailyOfficers[dailyOfficers.length - 1] || 'Petugas';
+                if (badgeText) {
+                    badgeText.textContent = currentEntry?.checkInTime ? `${displayName} (${currentEntry.checkInTime})` : displayName;
+                }
+                if (adminPill) adminPill.classList.add('hidden');
+            } else {
+                if (badgeText) badgeText.textContent = 'Pilih Peran';
+                if (adminPill) adminPill.classList.add('hidden');
+            }
+        }
+
+        window.setEntryRoleTab = function(role) {
+            const tabPetugas = document.getElementById('role-tab-petugas');
+            const tabAdmin = document.getElementById('role-tab-admin');
+            const formPetugas = document.getElementById('form-petugas-entry');
+            const panelAdmin = document.getElementById('panel-admin-entry');
+            const pinError = document.getElementById('admin-pin-error');
+
+            if (pinError) pinError.classList.add('hidden');
+
+            if (role === 'admin') {
+                tabAdmin.className = "py-2 px-3 rounded-lg text-xs font-bold bg-white dark:bg-navy-800 text-amber-600 dark:text-amber-400 shadow-sm transition-all flex items-center justify-center gap-1.5";
+                tabPetugas.className = "py-2 px-3 rounded-lg text-xs font-bold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-all flex items-center justify-center gap-1.5";
+                formPetugas.classList.add('hidden');
+                panelAdmin.classList.remove('hidden');
+                setTimeout(() => document.getElementById('modal-admin-pin')?.focus(), 50);
+            } else {
+                tabPetugas.className = "py-2 px-3 rounded-lg text-xs font-bold bg-white dark:bg-navy-800 text-blue-600 dark:text-blue-400 shadow-sm transition-all flex items-center justify-center gap-1.5";
+                tabAdmin.className = "py-2 px-3 rounded-lg text-xs font-bold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-all flex items-center justify-center gap-1.5";
+                panelAdmin.classList.add('hidden');
+                formPetugas.classList.remove('hidden');
+                setTimeout(() => document.getElementById('modal-officer-name')?.focus(), 50);
+            }
+        };
+
+        window.openEntryModal = function(allowClose = false) {
+            renderSessionHeaderUI();
+            const modal = document.getElementById('entry-role-modal');
+            const closeBtn = document.getElementById('btn-close-entry-modal');
+            if (closeBtn) {
+                closeBtn.classList.toggle('hidden', !allowClose);
+            }
+            const nameInput = document.getElementById('modal-officer-name');
+            const pinInput = document.getElementById('modal-admin-pin');
+            const pinError = document.getElementById('admin-pin-error');
+            if (nameInput) nameInput.value = '';
+            if (pinInput) pinInput.value = '';
+            if (pinError) pinError.classList.add('hidden');
+
+            setEntryRoleTab(sessionRole === 'admin' ? 'admin' : 'petugas');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            lucide.createIcons();
+        };
+
+        window.closeEntryModal = function() {
+            if (!hasChosenSessionInVisit) return;
+            const modal = document.getElementById('entry-role-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        };
+
+        window.handlePetugasEntrySubmit = async function(e) {
+            e.preventDefault();
+            const input = document.getElementById('modal-officer-name');
+            const name = (input?.value || '').trim();
+            if (!name) {
+                showToast("Silakan isi nama petugas terlebih dahulu.", "error");
+                input?.focus();
+                return;
+            }
+
+            sessionRole = 'petugas';
+            hasChosenSessionInVisit = true;
+            const { isNew, entry } = addOrUpdateOfficerToday(name, getCurrentHHMM());
+
+            const modal = document.getElementById('entry-role-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+
+            await persistAttendanceToCloud();
+
+            if (isNew && dailyOfficerEntries.length > 1) {
+                showToast(`"${name}" masuk jam ${entry.checkInTime} (${dailyOfficerEntries.length} petugas hari ini).`, "success");
+            } else {
+                showToast(`Petugas ${name} masuk jam ${entry.checkInTime}.`, "success");
+            }
+        };
+
+        window.handleAdminEntrySubmit = function(e) {
+            e.preventDefault();
+            const pinInput = document.getElementById('modal-admin-pin');
+            const pinError = document.getElementById('admin-pin-error');
+            const enteredPin = (pinInput?.value || '').trim();
+
+            if (enteredPin !== adminPin) {
+                if (pinError) pinError.classList.remove('hidden');
+                pinInput?.focus();
+                return;
+            }
+
+            if (pinError) pinError.classList.add('hidden');
+            sessionRole = 'admin';
+            activeOfficerName = '';
+            hasChosenSessionInVisit = true;
+            renderSessionHeaderUI();
+
+            const modal = document.getElementById('entry-role-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+
+            showToast("Masuk sebagai Mode Admin (tidak masuk daftar petugas).", "info");
+        };
 
         // ==================== INIT ====================
         function buildInitialStudents() {
@@ -551,11 +814,16 @@
 
         async function initApp() {
             document.getElementById('input-date').value = currentDate;
+            document.getElementById('input-admin-pin').value = adminPin;
             studentsList = buildInitialStudents();
             ensureAttendanceStructure();
             renderClassPills();
             renderStudentList();
             renderMasterStudentList();
+            renderSessionHeaderUI();
+
+            // Wajib muncul saat membuka website agar memilih Petugas (isi nama) atau Mode Admin (PIN)
+            openEntryModal(false);
 
             try {
                 const app = initializeApp(firebaseConfig);
@@ -567,7 +835,6 @@
 
                 updateSyncUI('connected', 'Cloud Aktif');
                 setupRealtimeListeners();
-                startVisitorTracking(); // Mulai mencatat pengunjung & perangkat
             } catch (err) {
                 console.error("Firebase init error:", err);
                 updateSyncUI('offline', 'Gagal Cloud');
@@ -606,7 +873,18 @@
             const configDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'gdrive_config');
             onSnapshot(configDocRef, (snap) => {
                 if (snap.exists()) {
-                    gdriveConfig = { ...gdriveConfig, ...snap.data() };
+                    const cfg = snap.data();
+                    gdriveConfig = {
+                        gasUrl: cfg.gasUrl || "",
+                        folderName: cfg.folderName || "Absensi_5S_SMA_Bentara_Wacana"
+                    };
+                    if (cfg.adminPin) {
+                        adminPin = String(cfg.adminPin).trim();
+                        const pinInput = document.getElementById('input-admin-pin');
+                        if (pinInput && document.activeElement !== pinInput) {
+                            pinInput.value = adminPin;
+                        }
+                    }
                     document.getElementById('input-gas-url').value = gdriveConfig.gasUrl || "";
                     document.getElementById('input-gdrive-folder').value = gdriveConfig.folderName || "Absensi_5S_SMA_Bentara_Wacana";
                 }
@@ -620,6 +898,9 @@
 
             if (!db || !currentUser) {
                 attendanceRecords = {};
+                dailyOfficerEntries = [];
+                syncOfficerStructures();
+                renderSessionHeaderUI();
                 ensureAttendanceStructure();
                 renderStudentList();
                 return;
@@ -632,12 +913,34 @@
                 if (snap.exists()) {
                     const data = snap.data();
                     attendanceRecords = data.records || {};
-                    officerName = data.officer || "";
-                    const officerInput = document.getElementById('input-officer');
-                    if (document.activeElement !== officerInput) officerInput.value = officerName;
+                    const cloudEntries = normalizeOfficerEntries(data.officerEntries, data.officers, data.officer || "");
+
+                    if (dateStr === currentDate && dailyOfficerEntries.length > 0) {
+                        const localPlusCloud = normalizeOfficerEntries(cloudEntries, [], "");
+                        dailyOfficerEntries.forEach(localEntry => {
+                            const match = localPlusCloud.find(e => e.name.toLowerCase() === localEntry.name.toLowerCase());
+                            if (!match) {
+                                localPlusCloud.push(localEntry);
+                            } else if (!match.checkInTime && localEntry.checkInTime) {
+                                match.checkInTime = localEntry.checkInTime;
+                            }
+                        });
+                        dailyOfficerEntries = localPlusCloud;
+                    } else {
+                        dailyOfficerEntries = cloudEntries;
+                    }
+                    syncOfficerStructures();
                 } else {
                     attendanceRecords = {};
+                    if (sessionRole === 'petugas' && activeOfficerName) {
+                        dailyOfficerEntries = [{ name: activeOfficerName, checkInTime: getCurrentHHMM() }];
+                    } else {
+                        dailyOfficerEntries = [];
+                    }
+                    syncOfficerStructures();
                 }
+
+                renderSessionHeaderUI();
                 ensureAttendanceStructure();
                 renderStudentList();
                 const timeNow = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
@@ -651,7 +954,12 @@
         function ensureAttendanceStructure() {
             studentsList.forEach(st => {
                 if (!attendanceRecords[st.id]) {
-                    attendanceRecords[st.id] = { timeIn: '', pass5S: null, note: '', status: '' };
+                    attendanceRecords[st.id] = {
+                        timeIn: '',
+                        pass5S: null,
+                        note: '',
+                        status: ''
+                    };
                 }
             });
         }
@@ -660,24 +968,19 @@
             updateStats();
             if (!db || !currentUser) return;
 
+            syncOfficerStructures();
             updateSyncUI('syncing', 'Menyimpan...');
             try {
                 const attDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'attendance_daily', currentDate);
                 await setDoc(attDocRef, {
                     date: currentDate,
                     officer: officerName,
+                    officers: dailyOfficers,
+                    officerEntries: dailyOfficerEntries,
                     records: attendanceRecords,
                     summary: calculateSummaryStats(),
                     updatedAt: new Date().toISOString()
                 }, { merge: true });
-
-                // Perbarui juga identitas pengguna di log pelacak jika nama petugas diisi
-                if (officerName && officerName.trim()) {
-                    localStorage.setItem('benwa_operator_name', officerName.trim());
-                    updateVisitorActivity({ operatorName: officerName.trim(), lastAction: `Mengisi Absensi (${currentDate})` });
-                } else {
-                    updateVisitorActivity({ lastAction: `Mengisi Absensi (${currentDate})` });
-                }
 
                 const timeNow = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
                 updateSyncUI('connected', `Cloud • ${timeNow}`);
@@ -689,11 +992,6 @@
         }
 
         // ==================== HELPER WAKTU & STATUS ====================
-        function getCurrentHHMM() {
-            const now = new Date();
-            return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-        }
-
         function deriveStatusFromRecord(rec) {
             const noteUpper = (rec.note || '').trim().toUpperCase();
             if (!rec.timeIn) {
@@ -721,7 +1019,10 @@
             const container = document.getElementById('class-pills');
             const options = [
                 { id: 'ALL', label: `Semua (${studentsList.length})` },
-                ...CLASS_ORDER.map(cls => ({ id: cls, label: cls.replace('Kelas ', '') }))
+                ...CLASS_ORDER.map(cls => ({
+                    id: cls,
+                    label: cls.replace('Kelas ', '')
+                }))
             ];
 
             container.innerHTML = options.map(opt => {
@@ -784,12 +1085,14 @@
                         <td class="py-3.5 pl-4 pr-2 text-center text-xs sm:text-sm font-bold text-slate-500 dark:text-slate-400">
                             ${idx + 1}
                         </td>
+
                         <td class="py-3.5 px-3">
                             <div class="flex items-center gap-2">
                                 <span class="text-sm font-bold text-slate-900 dark:text-white">${escapeHtml(st.name)}</span>
                                 ${isLate ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-500/15 text-amber-500">Terlambat</span>` : ''}
                             </div>
                         </td>
+
                         <td class="py-3.5 px-3">
                             <div class="flex items-center gap-2">
                                 <input type="time" value="${rec.timeIn || ''}" onchange="handleTimeInputChange('${st.id}', this.value)"
@@ -800,6 +1103,7 @@
                                 </button>
                             </div>
                         </td>
+
                         <td class="py-3.5 pl-3 pr-4">
                             <div class="inline-flex items-center w-full max-w-xs h-10 px-1.5 rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-50/70 dark:bg-navy-950/60 gap-1">
                                 <button type="button" onclick="toggle5SStatus('${st.id}', true)" title="5S Terpenuhi (✓)"
@@ -807,13 +1111,19 @@
                                         isCheckActive
                                             ? 'bg-emerald-500 text-white shadow-sm shadow-emerald-500/30'
                                             : 'text-slate-400 hover:text-emerald-400 hover:bg-slate-200/60 dark:hover:bg-navy-800'
-                                    }">✓</button>
+                                    }">
+                                    ✓
+                                </button>
+
                                 <button type="button" onclick="toggle5SStatus('${st.id}', false)" title="5S Tidak Terpenuhi (✕)"
                                     class="tap-btn w-8 h-7 rounded-lg flex items-center justify-center text-xs font-extrabold transition-all shrink-0 ${
                                         isCrossActive
                                             ? 'bg-rose-500 text-white shadow-sm shadow-rose-500/30'
                                             : 'text-slate-400 hover:text-rose-400 hover:bg-slate-200/60 dark:hover:bg-navy-800'
-                                    }">✕</button>
+                                    }">
+                                    ✕
+                                </button>
+
                                 <input type="text" value="${escapeHtml(rec.note || '')}" oninput="handleNoteChange('${st.id}', this.value)" placeholder="Ket..."
                                     class="w-full min-w-[95px] h-7 px-2.5 rounded-lg border border-slate-200/80 dark:border-slate-700/70 bg-white dark:bg-navy-900/90 text-xs text-slate-800 dark:text-slate-200 placeholder-slate-400 dark:placeholder-slate-500 outline-none focus:border-blue-500">
                             </div>
@@ -835,7 +1145,9 @@
         window.stampCurrentTime = function(studentId) {
             const rec = attendanceRecords[studentId];
             rec.timeIn = getCurrentHHMM();
-            if (rec.pass5S === null) rec.pass5S = true;
+            if (rec.pass5S === null) {
+                rec.pass5S = true;
+            }
             rec.status = deriveStatusFromRecord(rec);
             renderStudentList();
             persistAttendanceToCloud();
@@ -844,7 +1156,9 @@
         window.handleTimeInputChange = function(studentId, timeVal) {
             const rec = attendanceRecords[studentId];
             rec.timeIn = timeVal;
-            if (timeVal && rec.pass5S === null) rec.pass5S = true;
+            if (timeVal && rec.pass5S === null) {
+                rec.pass5S = true;
+            }
             rec.status = deriveStatusFromRecord(rec);
             renderStudentList();
             persistAttendanceToCloud();
@@ -856,7 +1170,9 @@
                 rec.pass5S = null;
             } else {
                 rec.pass5S = value;
-                if (!rec.timeIn) rec.timeIn = getCurrentHHMM();
+                if (!rec.timeIn) {
+                    rec.timeIn = getCurrentHHMM();
+                }
             }
             rec.status = deriveStatusFromRecord(rec);
             renderStudentList();
@@ -894,11 +1210,14 @@
         };
 
         window.debounceSaveOfficer = function() {
-            officerName = document.getElementById('input-officer').value;
-            if (officerName.trim()) {
-                localStorage.setItem('benwa_operator_name', officerName.trim());
-                updateVisitorActivity({ operatorName: officerName.trim() });
-            }
+            const rawVal = document.getElementById('input-officer').value;
+            const prevEntries = [...dailyOfficerEntries];
+            dailyOfficerEntries = normalizeOfficerEntries([], [], rawVal).map(item => {
+                const match = prevEntries.find(p => p.name.toLowerCase() === item.name.toLowerCase());
+                return match ? { name: item.name, checkInTime: match.checkInTime || item.checkInTime } : item;
+            });
+            syncOfficerStructures();
+            renderSessionHeaderUI();
             clearTimeout(saveTimeout);
             saveTimeout = setTimeout(() => persistAttendanceToCloud(), 600);
         };
@@ -929,6 +1248,7 @@
 
             const absentTotal = sakit + izin + alpha;
             const compliance5SPct = evaluated5SCount > 0 ? Math.round((pass5SCount / evaluated5SCount) * 100) : 0;
+
             return { total, hadir, terlambat, sakit, izin, alpha, absentTotal, compliance5SPct };
         }
 
@@ -946,9 +1266,17 @@
             return rec.pass5S ? '✓' : '✕';
         }
 
+        function getOfficersExportLabel() {
+            if (dailyOfficerEntries.length > 0) {
+                return dailyOfficerEntries.map(formatOfficerEntryLabel).join(', ');
+            }
+            return officerName || '-';
+        }
+
         function generateRawCSVContent() {
             const headers = ["Tanggal", "Petugas", "Kelas", "No", "Nama Siswa", "Jam Masuk", "Status", "Status_5S", "Keterangan"];
             const rows = [headers.join(",")];
+            const officersLabel = getOfficersExportLabel();
 
             CLASS_ORDER.forEach(cls => {
                 studentsList.filter(s => s.className === cls).forEach((st, idx) => {
@@ -956,7 +1284,7 @@
                     const stCode = deriveStatusFromRecord(rec) || '-';
                     rows.push([
                         currentDate,
-                        `"${(officerName || '-').replace(/"/g, '""')}"`,
+                        `"${officersLabel.replace(/"/g, '""')}"`,
                         `"${cls}"`,
                         idx + 1,
                         `"${st.name.replace(/"/g, '""')}"`,
@@ -988,19 +1316,24 @@
                 showToast("Pustaka Excel sedang dimuat...", "error");
                 return;
             }
+
             const wb = XLSX.utils.book_new();
             const stats = calculateSummaryStats();
-            const wsData = [
-                ["LAPORAN ABSENSI & PENILAIAN 5S - SMA BENTARA WACANA"],
-                [`Tanggal: ${currentDate}`, "", `Petugas: ${officerName || '-'}`, "", `Kepatuhan 5S: ${stats.compliance5SPct}%`, "", `Hadir: ${stats.hadir} | Terlambat: ${stats.terlambat} | S/I/A: ${stats.absentTotal}`],
-                []
-            ];
-            const classHeaderRow = [], subHeaderRow = [];
+            const officersLabel = getOfficersExportLabel();
+
+            const wsData = [];
+            wsData.push(["LAPORAN ABSENSI & PENILAIAN 5S - SMA BENTARA WACANA"]);
+            wsData.push([`Tanggal: ${currentDate}`, "", `Petugas & Jam Masuk: ${officersLabel}`, "", `Kepatuhan 5S: ${stats.compliance5SPct}%`, "", `Hadir: ${stats.hadir} | Terlambat: ${stats.terlambat} | S/I/A: ${stats.absentTotal}`]);
+            wsData.push([]);
+
+            const classHeaderRow = [];
+            const subHeaderRow = [];
             CLASS_ORDER.forEach(cls => {
                 classHeaderRow.push(cls.toUpperCase(), "", "", "", "", "");
                 subHeaderRow.push("No", "Nama Siswa", "Jam", "5S", "Ket", "");
             });
-            wsData.push(classHeaderRow, subHeaderRow);
+            wsData.push(classHeaderRow);
+            wsData.push(subHeaderRow);
 
             const classGroups = CLASS_ORDER.map(cls => studentsList.filter(s => s.className === cls));
             const maxRows = Math.max(...classGroups.map(g => g.length));
@@ -1011,7 +1344,14 @@
                     if (r < group.length) {
                         const st = group[r];
                         const rec = attendanceRecords[st.id] || {};
-                        rowArr.push(r + 1, st.name, rec.timeIn || '-', formatSymbol5S(rec), rec.note || '', "");
+                        rowArr.push(
+                            r + 1,
+                            st.name,
+                            rec.timeIn || '-',
+                            formatSymbol5S(rec),
+                            rec.note || '',
+                            ""
+                        );
                     } else {
                         rowArr.push("", "", "", "", "", "");
                     }
@@ -1020,40 +1360,86 @@
             }
 
             const wsSideBySide = XLSX.utils.aoa_to_sheet(wsData);
+            wsSideBySide['!cols'] = Array(CLASS_ORDER.length * 6).fill(null).map((_, idx) => {
+                const mod = idx % 6;
+                if (mod === 0) return { wch: 4 };
+                if (mod === 1) return { wch: 15 };
+                if (mod === 2) return { wch: 7 };
+                if (mod === 3) return { wch: 5 };
+                if (mod === 4) return { wch: 14 };
+                return { wch: 2 };
+            });
             XLSX.utils.book_append_sheet(wb, wsSideBySide, "Rekap Kelas Berdampingan");
+
+            const detailRows = [["No", "Kelas", "Nama Siswa", "Jam Masuk", "Status", "Status 5S", "Keterangan"]];
+            let no = 1;
+            CLASS_ORDER.forEach(cls => {
+                studentsList.filter(s => s.className === cls).forEach(st => {
+                    const rec = attendanceRecords[st.id] || {};
+                    detailRows.push([
+                        no++,
+                        cls,
+                        st.name,
+                        rec.timeIn || '--:--',
+                        deriveStatusFromRecord(rec) || '-',
+                        formatSymbol5S(rec),
+                        rec.note || ''
+                    ]);
+                });
+            });
+            const wsDetail = XLSX.utils.aoa_to_sheet(detailRows);
+            wsDetail['!cols'] = [{ wch: 5 }, { wch: 22 }, { wch: 18 }, { wch: 12 }, { wch: 10 }, { wch: 12 }, { wch: 25 }];
+            XLSX.utils.book_append_sheet(wb, wsDetail, "Detail Absensi");
+
             XLSX.writeFile(wb, `Absensi_5S_BentaraWacana_${currentDate}.xlsx`);
             showToast("File Excel (.xlsx) berhasil diunduh!", "success");
         };
 
-        // ==================== GOOGLE DRIVE SYNC ====================
+        // ==================== GOOGLE DRIVE & ADMIN PIN CONFIG ====================
         window.saveGoogleDriveConfig = async function() {
             const urlVal = document.getElementById('input-gas-url').value.trim();
             const folderVal = document.getElementById('input-gdrive-folder').value.trim() || "Absensi_5S_SMA_Bentara_Wacana";
+            const pinVal = (document.getElementById('input-admin-pin').value || '').trim();
+
+            if (!pinVal || pinVal.length < 4) {
+                showToast("PIN Admin minimal 4 karakter/digit.", "error");
+                return;
+            }
+
+            adminPin = pinVal;
             gdriveConfig = { gasUrl: urlVal, folderName: folderVal };
 
             if (db && currentUser) {
                 try {
-                    await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'gdrive_config'), {
-                        ...gdriveConfig, updatedAt: new Date().toISOString()
+                    const configDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'gdrive_config');
+                    await setDoc(configDocRef, {
+                        ...gdriveConfig,
+                        adminPin,
+                        updatedAt: new Date().toISOString()
                     });
-                    showToast("Pengaturan Drive tersimpan di Cloud!", "success");
+                    showToast("Pengaturan Drive & PIN Admin tersimpan di Cloud!", "success");
                 } catch (err) {
                     showToast("Gagal menyimpan pengaturan.", "error");
                 }
+            } else {
+                showToast("Pengaturan disimpan lokal.", "info");
             }
         };
 
         window.saveToGoogleDrive = async function() {
             await persistAttendanceToCloud();
+
             if (!gdriveConfig.gasUrl) {
                 showToast("Atur URL Google Apps Script terlebih dahulu di tab Drive & Siswa.", "info");
                 switchTab('pengaturan');
                 return;
             }
+
             const btn = document.getElementById('btn-gdrive-top');
             const orig = btn.innerHTML;
             btn.disabled = true;
             btn.innerHTML = `<span>Mengirim...</span>`;
+
             try {
                 await fetch(gdriveConfig.gasUrl, {
                     method: 'POST',
@@ -1061,7 +1447,9 @@
                     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
                     body: JSON.stringify({
                         date: currentDate,
-                        officer: officerName || "Petugas",
+                        officer: getOfficersExportLabel(),
+                        officers: dailyOfficers,
+                        officerEntries: dailyOfficerEntries,
                         folderName: gdriveConfig.folderName,
                         csvContent: generateRawCSVContent()
                     })
@@ -1078,7 +1466,12 @@
 
         window.copyGasCode = function() {
             const codeText = document.getElementById('gas-script-code').innerText;
-            navigator.clipboard.writeText(codeText);
+            const ta = document.createElement('textarea');
+            ta.value = codeText;
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
             showToast("Kode Apps Script disalin!", "success");
         };
 
@@ -1086,7 +1479,11 @@
         window.loadHistoryList = async function() {
             const container = document.getElementById('history-list');
             container.innerHTML = `<p class="text-xs text-slate-400 col-span-full">Memuat riwayat...</p>`;
-            if (!db || !currentUser) return;
+
+            if (!db || !currentUser) {
+                container.innerHTML = `<p class="text-xs text-slate-400 col-span-full">Riwayat memerlukan koneksi Cloud aktif.</p>`;
+                return;
+            }
 
             try {
                 const snap = await getDocs(collection(db, 'artifacts', appId, 'public', 'data', 'attendance_daily'));
@@ -1101,6 +1498,8 @@
 
                 container.innerHTML = docs.map(item => {
                     const sum = item.summary || { hadir: 0, terlambat: 0, absentTotal: 0, compliance5SPct: 0 };
+                    const itemEntries = normalizeOfficerEntries(item.officerEntries, item.officers, item.officer || "");
+                    const officerText = itemEntries.length > 0 ? itemEntries.map(formatOfficerEntryLabel).join(', ') : '-';
                     return `
                         <div class="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-navy-850/60 flex flex-col justify-between gap-2.5">
                             <div>
@@ -1108,13 +1507,16 @@
                                     <span class="text-xs font-bold text-slate-900 dark:text-white">${formatDateIndo(item.date)}</span>
                                     <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-500/15 text-blue-600 dark:text-blue-400">5S: ${sum.compliance5SPct}%</span>
                                 </div>
+                                <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1 truncate" title="${escapeHtml(officerText)}">
+                                    Petugas: <strong class="text-slate-700 dark:text-slate-200">${escapeHtml(officerText)}</strong>
+                                </p>
                                 <div class="flex gap-3 mt-1.5 text-[11px] font-bold">
                                     <span class="text-emerald-500">H: ${sum.hadir}</span>
                                     <span class="text-amber-500">T: ${sum.terlambat}</span>
                                     <span class="text-rose-500">S/I/A: ${sum.absentTotal}</span>
                                 </div>
                             </div>
-                            <button onclick="openHistoryDate('${item.date}')" class="w-full py-1.5 rounded-lg bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-700 text-xs font-bold text-blue-600 dark:text-blue-400">
+                            <button onclick="openHistoryDate('${item.date}')" class="w-full py-1.5 rounded-lg bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-700 text-xs font-bold text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-navy-800">
                                 Buka Tanggal Ini
                             </button>
                         </div>
@@ -1227,12 +1629,18 @@
             const activeBtn = document.getElementById(`tab-${tabName}`);
             activeBtn.className = "py-1.5 px-2 rounded-lg text-xs sm:text-sm font-bold bg-white dark:bg-navy-800 text-blue-600 dark:text-blue-400 shadow-sm transition-all";
 
-            updateVisitorActivity({ activeTab: tabName });
-            if (tabName === 'rekap') loadHistoryList();
+            if (tabName === 'rekap') {
+                syncOfficerStructures();
+                renderSessionHeaderUI();
+                loadHistoryList();
+            }
             lucide.createIcons();
         };
 
-        window.toggleDarkMode = function() { document.documentElement.classList.toggle('dark'); };
+        window.toggleDarkMode = function() {
+            document.documentElement.classList.toggle('dark');
+        };
+
         window.toggleDriveGuideModal = function(show) {
             const modal = document.getElementById('drive-guide-modal');
             modal.classList.toggle('hidden', !show);
@@ -1253,7 +1661,10 @@
             const modal = document.getElementById('confirm-modal');
             document.getElementById('confirm-title').textContent = title;
             document.getElementById('confirm-message').textContent = message;
-            document.getElementById('confirm-btn-yes').onclick = () => { closeConfirmModal(); onConfirm(); };
+            document.getElementById('confirm-btn-yes').onclick = () => {
+                closeConfirmModal();
+                onConfirm();
+            };
             modal.classList.remove('hidden');
             modal.classList.add('flex');
         }
